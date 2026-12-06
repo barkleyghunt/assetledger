@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { getSql } from "@/lib/db";
 import { currentUserRole } from "@/lib/auth/roles";
 import { signedDownloadUrl } from "@/lib/r2";
@@ -5,6 +6,9 @@ import { signedDownloadUrl } from "@/lib/r2";
 // GET /api/scans?elementId=GY-192 — scans and defects for one element, with
 // 15-minute download links. For signed-in web users (Contractor or Consultant).
 export async function GET(request: Request) {
+  // Neon reads request cookies internally. Wait for a real request before entering
+  // the SDK so its error handling cannot swallow Next.js's prerender boundary.
+  await connection();
   const who = await currentUserRole();
   if (!who) return Response.json({ error: "Sign in with an account that has a role." }, { status: 401 });
   const elementId = new URL(request.url).searchParams.get("elementId")?.trim();
