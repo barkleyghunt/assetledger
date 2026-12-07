@@ -1,7 +1,8 @@
 import { connection } from "next/server";
 import { getSql } from "@/lib/db";
 import { currentUserRole } from "@/lib/auth/roles";
-import { signedDownloadUrl } from "@/lib/r2";
+import { r2Configured, signedDownloadUrl } from "@/lib/r2";
+import { logDbError } from "@/lib/db-error";
 
 // GET /api/scans?elementId=GY-192 — scans and defects for one element, with
 // 15-minute download links. For signed-in web users (Contractor or Consultant).
@@ -25,18 +26,24 @@ export async function GET(request: Request) {
              photo_key AS "photoKey", proposed_repair AS "proposedRepair", recorded_at AS "recordedAt", role
       FROM defects WHERE element_id = ${elementId} ORDER BY severity DESC, recorded_at DESC`) as Record<string, unknown>[];
 
+    // Without file storage set up, records still show; files just have no links yet.
+    const filesAvailable = r2Configured();
+    const link = (key: string) => (filesAvailable ? signedDownloadUrl(key) : Promise.resolve(null));
     for (const s of scans) {
       const names = s.fileNames as string[];
       // Photo sets can be large; link the first 50 here.
-      s.files = await Promise.all(names.slice(0, 50).map(async (n) => ({ name: n, url: await signedDownloadUrl(`${s.filePrefix}${n}`) })));
+      s.files = await Promise.all(names.slice(0, 50).map(async (n) => ({ name: n, url: await link(`${s.filePrefix}${n}`) })));
       delete s.filePrefix;
+      delete s.fileNames;
     }
     for (const d of defects) {
-      d.photoUrl = d.photoKey ? await signedDownloadUrl(d.photoKey as string) : null;
+      d.hasPhoto = !!d.photoKey;
+      d.photoUrl = d.photoKey ? await link(d.photoKey as string) : null;
       delete d.photoKey;
     }
-    return Response.json({ scans, defects });
-  } catch {
+    return Response.json({ scans, defects, filesAvailable });
+  } catch (error) {
+    logDbError("scans", error);
     return Response.json({ error: "Database or file storage unavailable." }, { status: 503 });
   }
 }

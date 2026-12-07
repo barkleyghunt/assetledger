@@ -2,9 +2,9 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Alert, FlatList, Text, View } from "react-native";
 import { LidarScanner } from "../../modules/lidar-scanner";
-import { Button, Card, styles } from "../components/ui";
+import { Button, Card, StatusPill, styles } from "../components/ui";
 import { listElements, pendingCount } from "../lib/db";
-import { syncAll } from "../lib/sync";
+import { refreshElements, syncAll } from "../lib/sync";
 
 export default function ElementsScreen() {
   const [elements, setElements] = useState(() => listElements());
@@ -14,7 +14,19 @@ export default function ElementsScreen() {
     setElements(listElements());
     setPending(pendingCount());
   }, []);
-  useFocusEffect(reload);
+  // Show what is stored at once, then update the list and statuses from the web app.
+  useFocusEffect(
+    useCallback(() => {
+      reload();
+      let live = true;
+      refreshElements().then((ok) => {
+        if (ok && live) reload();
+      });
+      return () => {
+        live = false;
+      };
+    }, [reload]),
+  );
   const lidar = LidarScanner.isLidarAvailable();
 
   const sync = async () => {
@@ -55,11 +67,15 @@ export default function ElementsScreen() {
             <Button title="Settings" kind="secondary" onPress={() => router.push("/settings")} />
           </View>
         }
-        ListEmptyComponent={<Text style={styles.muted}>No elements yet. Add one using the same ID as the web catalogue (e.g. GY-192).</Text>}
+        ListEmptyComponent={<Text style={styles.muted}>No elements yet. Connect this phone in Settings to load the project&apos;s elements.</Text>}
         renderItem={({ item }) => (
           <Card onPress={() => router.push({ pathname: "/element/[id]", params: { id: item.id } })}>
-            <Text style={styles.title}>{item.id}</Text>
-            <Text style={styles.body}>{item.name}</Text>
+            <Text style={styles.title}>{item.name}</Text>
+            <Text style={styles.muted}>
+              {item.id}
+              {item.stageName ? ` · ${item.stageName}` : ""}
+            </Text>
+            {item.status ? <StatusPill light={item.light} label={item.status} /> : null}
             {item.location ? <Text style={styles.muted}>{item.location}</Text> : null}
             <Text style={styles.note}>
               {item.scans} scan{item.scans === 1 ? "" : "s"} · {item.defects} defect{item.defects === 1 ? "" : "s"}

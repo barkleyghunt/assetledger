@@ -2,7 +2,7 @@ import { router, Stack, useFocusEffect, useLocalSearchParams } from "expo-router
 import { useCallback, useState } from "react";
 import { Alert, ScrollView, Text, View } from "react-native";
 import { LidarScanner } from "../../../modules/lidar-scanner";
-import { Button, Card, formatDate, Section, severityColor, styles } from "../../components/ui";
+import { Button, Card, formatDate, Section, severityColor, StatusPill, styles } from "../../components/ui";
 import { addScan, getElement, listDefects, listEvents, listScans, newId } from "../../lib/db";
 import { methodLabels } from "../../lib/types";
 
@@ -52,6 +52,12 @@ export default function ElementScreen() {
       <Text style={styles.title}>{element.name}</Text>
       {element.location ? <Text style={styles.muted}>{element.location}</Text> : null}
       {element.material ? <Text style={styles.muted}>{element.material}</Text> : null}
+      {element.status ? (
+        <Card>
+          <Text style={styles.body}>{element.stageName}</Text>
+          <StatusPill light={element.light} label={element.status} />
+        </Card>
+      ) : null}
 
       <Section title="Capture">
         {lidar ? (
@@ -110,7 +116,7 @@ export default function ElementScreen() {
             <Text style={styles.body}>{e.text}</Text>
           </View>
         ))}
-        <Text style={styles.note}>Stored on this phone only until sync is added. Approvals are made in the web app by a consultant account.</Text>
+        <Text style={styles.note}>Phone records. Sync sends them to the web app, where consultants make approvals.</Text>
       </Section>
     </ScrollView>
   );

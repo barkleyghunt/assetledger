@@ -110,3 +110,14 @@ export function formatDate(iso: string): string {
 export function severityColor(s: number): string {
   return s >= 4 ? colors.red : s === 3 ? colors.amber : colors.green;
 }
+
+// One plain status from the web app's workflow, e.g. "Your turn" or "On hold · consultant".
+export function StatusPill({ light, label }: { light: "red" | "amber" | "green" | null; label: string }) {
+  const color = light === "red" ? colors.red : light === "green" ? colors.green : colors.amber;
+  return (
+    <View style={{ alignSelf: "flex-start", flexDirection: "row", alignItems: "center", gap: 6, marginTop: 6, paddingVertical: 4, paddingHorizontal: 10, borderRadius: 12, borderWidth: 1, borderColor: color }}>
+      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color }} />
+      <Text style={{ color, fontSize: 13, fontWeight: "600" }}>{label}</Text>
+    </View>
+  );
+}
