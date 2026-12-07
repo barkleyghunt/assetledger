@@ -47,9 +47,9 @@ export async function POST(request: Request) {
         ref_scan_mm = EXCLUDED.ref_scan_mm,
         measurements = EXCLUDED.measurements,
         notes = EXCLUDED.notes
-      WHERE scans.element_id = EXCLUDED.element_id
+      WHERE scans.element_id = EXCLUDED.element_id AND scans.uploaded_by = EXCLUDED.uploaded_by
       RETURNING (xmax = 0) AS inserted`) as { inserted: boolean }[];
-    if (!row) throw new InputError("A scan with this ID already exists on a different element.");
+    if (!row) throw new InputError("A scan with this ID already exists on a different element or belongs to someone else.");
 
     const label = b.method === "photo-set" ? `photo set, ${fileNames.length} photos` : String(b.method).replace("lidar-", "LiDAR ");
     const scale = tape != null && scanMm != null ? ` Scale check: tape ${tape} mm, scan ${scanMm} mm.` : " No scale check.";
