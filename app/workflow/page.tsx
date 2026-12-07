@@ -58,7 +58,7 @@ export default function Workflow() {
     } catch {return "Could not reach the server. Your change was not saved.";}
     finally {setBusy(false);}
   }
-  if(!model||!me)return <div className="flow-page"><main className="flow-main"><p role="status" className="flow-feedback">{loadError||"Loading the shared workflow…"}</p>{loadError&&<p><button className="secondary" onClick={load}>Try again</button> <Link href="/">← Main workspace</Link></p>}</main></div>;
+  if(!model||!me)return <div className="flow-page"><main className="flow-main"><p role="status" className="flow-feedback">{loadError||"Loading the shared workflow…"}</p>{loadError&&<p><button className="secondary" onClick={load}>Try again</button> <Link href="/phones">Phones</Link><Link href="/">← Main workspace</Link></p>}</main></div>;
   const role=me.role;
   const current=model.elements.find(e=>e.id===selected)!;
   const needsNextLocation=current.stage<7&&(!needsConsultant(current)||current.gate.rule==="Consultant review"||canContinue(current));

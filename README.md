@@ -150,12 +150,14 @@ Setup:
 
 1. In Cloudflare, create an R2 bucket (e.g. `assetledger-scans`) and an API token with Object Read & Write on that bucket only.
 2. Add `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and `R2_BUCKET` to `.env.local` (see `.env.example`) and to the hosting environment. Never commit them.
-3. Run `node --env-file=.env.local scripts/migrate.mjs` to add the `device_tokens`, `scans` and `defects` tables.
-4. For each phone: `node --env-file=.env.local scripts/create-device-token.mjs <user-id> "Phone name"`. The account must already have a `user_roles` row. Enter the printed token and the web app address in the phone's Settings.
-5. To block a phone, set `revoked_at` on its `device_tokens` row.
+3. Run `node --env-file=.env.local scripts/migrate.mjs` to add the `device_tokens`, `device_pairings`, `scans` and `defects` tables.
+4. For each phone: sign in on the live site, open **Workflow › Phones › Connect a phone**, and scan the QR code with the phone's camera (or in the app: Settings › Scan QR code). The phone asks before connecting. Each code works once, for 10 minutes, and only its hash is stored; the phone then gets its own token. The account must already have a `user_roles` row. `scripts/create-device-token.mjs` still works for setting up a phone by hand. QR scanning uses `expo-camera`, a native module: rebuild the phone app once (`npx expo run:ios` in `mobile/`) after updating.
+5. To block a phone, choose **Disconnect** on the Phones page (or set `revoked_at` on its `device_tokens` row).
 
 Routes:
 
+- `GET`/`POST`/`DELETE /api/phones`: signed-in web users list their own phones, make a one-time connect code, or disconnect one of their own phones.
+- `POST /api/device/pair`: the phone swaps a one-time code for its own token. Marking the code used and creating the token happen in one statement, so a code can't be used twice.
 - `GET /api/device/elements`: the shared element list for the phone, with each element's stage and one plain status ("Your turn", "On hold · consultant", "Question · your action", "Complete"). Whose turn it is comes from the workflow's own rules. The phone loads it when its list opens and after every sync.
 - `GET /api/device/whoami`, `POST /api/device/uploads`, `POST /api/device/scans`, `POST /api/device/defects`: phone only, `Authorization: Bearer <device token>`. The proxy lets `/api/device/*` through and each route checks the token.
 - `GET /api/scans?elementId=...`: signed-in web users. Returns scans and defects with 15-minute download links, and `filesAvailable`. Before R2 is set up, records still load and file links are `null`. Each workflow element shows these under **From the phone**.

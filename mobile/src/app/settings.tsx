@@ -37,9 +37,12 @@ export default function SettingsScreen() {
 
   return (
     <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+      <Button title="Scan QR code" onPress={() => router.push("/pair-scan")} />
+      <Text style={[styles.note, { marginBottom: 20 }]}>On the website, open Workflow › Phones › Connect a phone.</Text>
+      <Text style={[styles.muted, { marginBottom: 8 }]}>Or enter the details by hand:</Text>
       <Field label="Web app address" value={serverUrl} onChangeText={setServerUrl} placeholder="https://assetledger.example.com" autoCapitalize="none" autoCorrect={false} keyboardType="url" />
       <Field label="Device token" value={token} onChangeText={setToken} placeholder="From the project owner" autoCapitalize="none" autoCorrect={false} secureTextEntry />
-      <Button title={busy ? "Checking…" : "Save and test"} onPress={save} disabled={busy} />
+      <Button title={busy ? "Checking…" : "Save and test"} kind="secondary" onPress={save} disabled={busy} />
       <Text style={styles.note}>The owner creates one token per phone. It is kept in the phone&apos;s secure storage and can be revoked on the server.</Text>
     </ScrollView>
   );

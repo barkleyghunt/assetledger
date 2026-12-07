@@ -1,6 +1,7 @@
 import { Directory, File, UploadType } from "expo-file-system";
 import * as SecureStore from "expo-secure-store";
 import type { ServerElement } from "./types";
+export { checkPairing, parsePairingLink } from "./pairing";
 import {
   isScanSynced,
   listMeasurements,
@@ -41,6 +42,19 @@ async function api<T>(s: Settings, path: string, init?: { method?: string; body?
   const data = (await res.json().catch(() => ({}))) as { error?: string };
   if (!res.ok) throw new Error(data.error ?? `Server error ${res.status}`);
   return data as T;
+}
+
+// Swaps a one-time QR code for this phone's own token and saves it in secure storage.
+export async function pairPhone(p: { server: string; code: string }): Promise<{ label: string; role: string }> {
+  const res = await fetch(`${p.server}/api/device/pair`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code: p.code }),
+  });
+  const data = (await res.json().catch(() => ({}))) as { token?: string; label?: string; role?: string; error?: string };
+  if (!res.ok || !data.token) throw new Error(data.error ?? `Server error ${res.status}`);
+  await saveSettings({ serverUrl: p.server, token: data.token });
+  return { label: data.label ?? "This phone", role: data.role ?? "" };
 }
 
 export async function testConnection(s: Settings): Promise<{ role: string; device: string }> {

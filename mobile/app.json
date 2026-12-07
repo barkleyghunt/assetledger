@@ -37,6 +37,13 @@
           "photosPermission": false,
           "microphonePermission": false
         }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Asset Ledger uses the camera to scan the QR code that connects this phone, and to photograph building elements.",
+          "recordAudioAndroid": false
+        }
       ]
     ]
   }
