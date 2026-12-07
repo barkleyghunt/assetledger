@@ -1,12 +1,27 @@
 import { getSql } from "@/lib/db";
+import { logDbError } from "@/lib/db-error";
 
-// Checks that the app can reach the database. Returns no connection details.
+const requiredTables = ["audit_events", "user_roles", "workflow_ops", "device_tokens", "scans", "defects"];
+
+// Checks that the app can reach the database and that the migration has been run.
+// Returns no connection details.
 export async function GET() {
   try {
     const sql = getSql();
-    await sql`SELECT 1`;
+    const rows = (await sql`
+      SELECT table_name FROM information_schema.tables
+      WHERE table_schema = 'public' AND table_name = ANY(${requiredTables})`) as { table_name: string }[];
+    const found = new Set(rows.map((r) => r.table_name));
+    const missingTables = requiredTables.filter((t) => !found.has(t));
+    if (missingTables.length) {
+      return Response.json(
+        { database: "connected", missingTables, fix: "Run: node --env-file=.env.local scripts/migrate.mjs" },
+        { status: 503 },
+      );
+    }
     return Response.json({ database: "ok" });
-  } catch {
-    return Response.json({ database: "unavailable" }, { status: 503 });
+  } catch (error) {
+    logDbError("health", error);
+    return Response.json({ database: "unavailable", detail: "See the npm run dev terminal for the cause." }, { status: 503 });
   }
 }

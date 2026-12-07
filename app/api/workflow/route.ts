@@ -1,4 +1,5 @@
 import { getSql } from "@/lib/db";
+import { logDbError } from "@/lib/db-error";
 import { requireMember, type Member } from "@/lib/auth/roles";
 import { applyOp, HistoryError, parseOp, replayLegacy, type Op, type StoredOp } from "@/app/workflow/workflow-ops";
 import { createModel, type Model } from "@/app/workflow/workflow-model";
@@ -21,6 +22,7 @@ async function loadHistory(): Promise<{ model: Model; seq: number }> {
 // A database outage and unreadable history are different problems; say which one it is.
 function loadFailed(error: unknown): Response {
   if (error instanceof HistoryError) return Response.json({ error: `${error.message} Nothing was lost; the saved history is intact. Contact the project owner.` }, { status: 500 });
+  logDbError("workflow load", error);
   return Response.json({ error: "Database unavailable." }, { status: 503 });
 }
 
@@ -82,6 +84,7 @@ export async function POST(request: Request) {
       const latest = await loadHistory().catch(() => null);
       return Response.json({ error: "Someone else updated the workflow at the same moment. Please try again.", ...latest, me: me(who) }, { status: 409 });
     }
+    logDbError("workflow save", error);
     return Response.json({ error: "Database unavailable." }, { status: 503 });
   }
   return Response.json({ model, seq, me: me(who) });

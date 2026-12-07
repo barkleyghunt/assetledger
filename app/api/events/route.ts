@@ -1,4 +1,5 @@
 import { getSql } from "@/lib/db";
+import { logDbError } from "@/lib/db-error";
 import { requireMember, type Role } from "@/lib/auth/roles";
 import { createModel, stages } from "@/app/workflow/workflow-model";
 
@@ -33,7 +34,8 @@ export async function GET(request: Request) {
       SELECT id, element_id AS "elementId", stage, role, user_name AS "userName", kind, text, created_at AS "createdAt"
       FROM audit_events WHERE element_id = ${elementId} ORDER BY created_at, id`;
     return Response.json({ events: rows });
-  } catch {
+  } catch (error) {
+    logDbError("events", error);
     return Response.json({ error: "Database unavailable." }, { status: 503 });
   }
 }
@@ -56,7 +58,8 @@ export async function POST(request: Request) {
       VALUES (${parsed.elementId}, ${parsed.stage}, ${who.role}, ${parsed.kind}, ${parsed.text}, ${who.userId}, ${who.name})
       RETURNING id, created_at AS "createdAt"`;
     return Response.json(row, { status: 201 });
-  } catch {
+  } catch (error) {
+    logDbError("events", error);
     return Response.json({ error: "Database unavailable." }, { status: 503 });
   }
 }

@@ -1,4 +1,5 @@
 import { getSql } from "@/lib/db";
+import { logDbError } from "@/lib/db-error";
 import { auth } from "@/lib/auth/server";
 
 export type Role = "Contractor" | "Consultant";
@@ -20,7 +21,8 @@ export async function requireMember(): Promise<Member | Response> {
   let who: Member | null;
   try {
     who = await currentUserRole();
-  } catch {
+  } catch (error) {
+    logDbError("role lookup", error);
     return Response.json({ error: "Database unavailable." }, { status: 503 });
   }
   if (!who) return Response.json({ error: "Your account has no Asset Ledger role yet. Ask the project owner to add one." }, { status: 403 });
