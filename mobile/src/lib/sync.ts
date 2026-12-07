@@ -1,7 +1,6 @@
 import { Directory, File, UploadType } from "expo-file-system";
 import * as SecureStore from "expo-secure-store";
 import type { ServerElement } from "./types";
-export { checkPairing, parsePairingLink } from "./pairing";
 import {
   isScanSynced,
   listMeasurements,
@@ -13,6 +12,8 @@ import {
   unsyncedDefects,
   unsyncedScans,
 } from "./db";
+
+export { checkPairing, parsePairingLink } from "./pairing";
 
 // Sends scans and defects to the Asset Ledger web app. Files go straight to
 // Cloudflare R2 using signed URLs from the server. Safe to run repeatedly: each

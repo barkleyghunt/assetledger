@@ -30,9 +30,10 @@ export default function PairScanScreen() {
         onBarcodeScanned={({ data }) => {
           if (handled.current) return;
           const pairing = parsePairingLink(data);
+          const account = (() => { try { return new URL(data).searchParams.get("for") ?? ""; } catch { return ""; } })();
           if (!pairing) return setProblem("That isn't an Asset Ledger code. Open Your phones on the website.");
           handled.current = true;
-          router.replace({ pathname: "/pair", params: pairing });
+          router.replace({ pathname: "/pair", params: { ...pairing, for: account } });
         }}
       />
       <View style={{ padding: 20, backgroundColor: "#fff" }}>

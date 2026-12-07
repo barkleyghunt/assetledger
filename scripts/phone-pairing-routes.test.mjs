@@ -62,6 +62,8 @@ test('making a code stores only its hash, for the signed-in person, and returns 
   assert.equal(link.protocol, 'assetledger:');
   assert.equal(link.searchParams.get('server'), 'https://ledger.example.com');
   const sent = link.searchParams.get('code');
+  assert.equal(body.pairing, sha(sent));
+  assert.equal(link.searchParams.get('for'), 'Me');
   assert.ok(seen.includes(sha(sent)) && !seen.includes(sent));
   assert.ok(seen.includes('me') && seen.includes('Site phone'));
 });
@@ -69,7 +71,7 @@ test('making a code stores only its hash, for the signed-in person, and returns 
 test('you can only disconnect your own phones', async () => {
   let seen;
   const { DELETE } = load('../app/api/phones/route.ts', { sql: async (text, values) => { seen = { text, values }; return []; } });
-  const res = await DELETE(new Request('https://x.test/api/phones', { method: 'DELETE', body: JSON.stringify({ id: 'a'.repeat(64) }) }));
+  const res = await DELETE(new Request('https://x.test/api/phones', { method: 'DELETE', body: JSON.stringify({ id: '0b7c6f1e-2a3d-4c5b-8e9f-0123456789ab' }) }));
   assert.equal(res.status, 404);
   assert.match(seen.text, /user_id = \?/);
   assert.ok(seen.values.includes('me'));
@@ -80,4 +82,24 @@ test('signed-out or role-less users get the role check response', async () => {
   const { GET, POST } = load('../app/api/phones/route.ts', { sql: () => { throw new Error('no db expected'); }, member: async () => denied });
   assert.equal((await GET()).status, 403);
   assert.equal((await POST(post('https://x.test/api/phones', { label: 'x' }))).status, 403);
+});
+
+test('a token hash is never accepted as a phone id', async () => {
+  const { DELETE } = load('../app/api/phones/route.ts', { sql: () => { throw new Error('no db expected'); } });
+  const res = await DELETE(new Request('https://x.test/api/phones', { method: 'DELETE', body: JSON.stringify({ id: 'a'.repeat(64) }) }));
+  assert.equal(res.status, 400);
+});
+
+test('code status and cancelling only reach your own codes', async () => {
+  const calls = [];
+  const { GET, DELETE } = load('../app/api/phones/route.ts', { sql: async (text, values) => { calls.push({ text, values }); return [{ used: true, expired: false }]; } });
+  const id = 'b'.repeat(64);
+  const res = await GET(new Request(`https://x.test/api/phones?pairing=${id}`));
+  assert.deepEqual(await res.json(), { used: true, expired: false });
+  await DELETE(new Request('https://x.test/api/phones', { method: 'DELETE', body: JSON.stringify({ pairing: id }) }));
+  for (const c of calls) {
+    assert.match(c.text, /user_id = \?/);
+    assert.ok(c.values.includes('me') && c.values.includes(id));
+  }
+  assert.match(calls[1].text, /used_at IS NULL/);
 });

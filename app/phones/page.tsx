@@ -5,7 +5,7 @@ import QRCode from "qrcode";
 import { useCallback, useEffect, useState } from "react";
 
 type Phone = { id: string; label: string; connectedAt: string; disconnectedAt: string | null };
-type Pairing = { qr: string; server: string; expiresAt: string; since: string };
+type Pairing = { id: string; qr: string; server: string; expiresAt: string };
 
 const when = (iso: string) => new Date(iso).toLocaleString("en-CA", { timeZone: "America/Toronto", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 
@@ -40,33 +40,41 @@ export default function PhonesPage() {
     return () => { live = false; };
   }, [apply]);
 
-  // While a code is showing, check every few seconds whether the phone has connected.
+  // While a code is showing, ask the server every few seconds whether this code has been used.
   useEffect(() => {
     if (!pairing) return;
     const timer = setInterval(async () => {
-      if (Date.now() > Date.parse(pairing.expiresAt)) {
-        setPairing(null);
-        setMessage("That code expired. Make a new one when your phone is ready.");
-        return;
-      }
-      const list = await load();
-      if (list?.some((p) => !p.disconnectedAt && Date.parse(p.connectedAt) >= Date.parse(pairing.since))) {
+      const res = await fetch(`/api/phones?pairing=${pairing.id}`, { cache: "no-store" }).catch(() => null);
+      const state = (await res?.json().catch(() => null)) as { used?: boolean; expired?: boolean } | null;
+      if (state?.used) {
         setPairing(null);
         setMessage("Phone connected.");
+        load();
+      } else if (state?.expired) {
+        setPairing(null);
+        setMessage("That code expired. Make a new one when your phone is ready.");
       }
     }, 3000);
     return () => clearInterval(timer);
   }, [pairing, load]);
 
+  // Cancel stops the code working straight away, not just hides it.
+  async function cancel() {
+    if (!pairing) return;
+    const id = pairing.id;
+    setPairing(null);
+    await fetch("/api/phones", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ pairing: id }) }).catch(() => null);
+    setMessage("Code cancelled.");
+  }
+
   async function makeCode() {
     setBusy(true);
     setMessage("");
-    const since = new Date(Date.now() - 5000).toISOString();
     try {
       const res = await fetch("/api/phones", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ label }) });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) return setMessage(body.error ?? "Could not make a code.");
-      setPairing({ qr: await QRCode.toDataURL(body.link, { margin: 1, width: 280 }), server: body.server, expiresAt: body.expiresAt, since });
+      setPairing({ id: body.pairing, qr: await QRCode.toDataURL(body.link, { margin: 1, width: 280 }), server: body.server, expiresAt: body.expiresAt });
     } finally {
       setBusy(false);
     }
@@ -96,7 +104,7 @@ export default function PhonesPage() {
         <p style={{ fontWeight: 600, margin: "12px 0 4px" }}>Scan with your phone&apos;s camera</p>
         <p style={{ margin: 0, color: "#5b5b60" }}>Or in the app: Settings › Scan QR code. Works once, until {when(pairing.expiresAt)}.</p>
         {insecure && <p style={{ color: "#9a4a00" }}>This is a local address, which a phone can&apos;t reach. Open this page on the live site to connect a phone.</p>}
-        <button onClick={() => setPairing(null)} style={{ marginTop: 14, minHeight: 44, padding: "0 18px", borderRadius: 12, border: "1px solid #1c1c1e", background: "#fff", font: "inherit", fontWeight: 600 }}>Cancel</button>
+        <button onClick={cancel} style={{ marginTop: 14, minHeight: 44, padding: "0 18px", borderRadius: 12, border: "1px solid #1c1c1e", background: "#fff", font: "inherit", fontWeight: 600 }}>Cancel</button>
       </div> : <form onSubmit={(e) => { e.preventDefault(); makeCode(); }} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
         <label htmlFor="phone-label" style={{ fontWeight: 600 }}>Phone name</label>
         <input id="phone-label" value={label} maxLength={60} onChange={(e) => setLabel(e.target.value)} style={{ minHeight: 44, padding: "0 14px", border: "1px solid #d4d4d8", borderRadius: 12, font: "inherit" }} />
