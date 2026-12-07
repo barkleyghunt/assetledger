@@ -63,7 +63,7 @@ export default function PhoneEvidence({ elementId }: { elementId: string }) {
           <strong>{methodNames[s.method] ?? s.method}</strong>
           <span className="hint">{size} · {when(s.capturedAt)} · {s.role}</span>
           <span className="hint">{scale}</span>
-          {s.measurements.length > 0 && <p>{s.measurements.map((m) => `${m.label} ${Math.round(m.mm ?? 0)} mm`).join(" · ")}</p>}
+          {s.measurements.length > 0 && <p>{s.measurements.map((m) => (m.mm == null ? `${m.label} (no value)` : `${m.label} ${Math.round(m.mm)} mm`)).join(" · ")}</p>}
           {s.notes && <p>{s.notes}</p>}
           {s.files.some((f) => f.url) && <p className="phone-files">{s.files.filter((f) => f.url).map((f) => <a key={f.name} href={f.url!} target="_blank" rel="noreferrer">{f.name}</a>)}</p>}
         </div>

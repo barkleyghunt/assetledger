@@ -64,6 +64,7 @@ test('records still load without file storage, with no file links', async () => 
   assert.equal(body.filesAvailable, false);
   assert.deepEqual(body.scans[0].files, [{ name: 'SCN-1.obj', url: null }]);
   assert.equal(body.scans[0].filePrefix, undefined);
+  assert.deepEqual(body.scans[0].fileNames, ['SCN-1.obj']);
   assert.equal(body.defects[0].hasPhoto, true);
   assert.equal(body.defects[0].photoUrl, null);
   assert.equal(body.defects[0].photoKey, undefined);

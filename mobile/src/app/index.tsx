@@ -2,17 +2,20 @@ import { router, useFocusEffect } from "expo-router";
 import { useCallback, useState } from "react";
 import { Alert, FlatList, Text, View } from "react-native";
 import { LidarScanner } from "../../modules/lidar-scanner";
-import { Button, Card, StatusPill, styles } from "../components/ui";
-import { listElements, pendingCount } from "../lib/db";
+import { Button, Card, formatDate, StatusPill, styles } from "../components/ui";
+import { lastElementRefresh, listElements, pendingCount } from "../lib/db";
 import { refreshElements, syncAll } from "../lib/sync";
 
 export default function ElementsScreen() {
   const [elements, setElements] = useState(() => listElements());
   const [pending, setPending] = useState(() => pendingCount());
   const [syncStatus, setSyncStatus] = useState<string | null>(null);
+  const [refreshedAt, setRefreshedAt] = useState(() => lastElementRefresh());
+  const [offline, setOffline] = useState(false);
   const reload = useCallback(() => {
     setElements(listElements());
     setPending(pendingCount());
+    setRefreshedAt(lastElementRefresh());
   }, []);
   // Show what is stored at once, then update the list and statuses from the web app.
   useFocusEffect(
@@ -20,7 +23,9 @@ export default function ElementsScreen() {
       reload();
       let live = true;
       refreshElements().then((ok) => {
-        if (ok && live) reload();
+        if (!live) return;
+        setOffline(!ok);
+        if (ok) reload();
       });
       return () => {
         live = false;
@@ -56,6 +61,12 @@ export default function ElementsScreen() {
                 ? "LiDAR available on this phone."
                 : "No LiDAR on this phone. Use photo sets; dimensions need a scale check."}
             </Text>
+            {refreshedAt ? (
+              <Text style={styles.note}>
+                {offline ? "Offline · statuses as of " : "Statuses updated "}
+                {formatDate(refreshedAt)}
+              </Text>
+            ) : null}
             <View style={{ height: 12 }} />
             <Button title="Add element" onPress={() => router.push("/element/new")} />
             <Button

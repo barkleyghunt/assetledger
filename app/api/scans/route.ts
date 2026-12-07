@@ -34,7 +34,6 @@ export async function GET(request: Request) {
       // Photo sets can be large; link the first 50 here.
       s.files = await Promise.all(names.slice(0, 50).map(async (n) => ({ name: n, url: await link(`${s.filePrefix}${n}`) })));
       delete s.filePrefix;
-      delete s.fileNames;
     }
     for (const d of defects) {
       d.hasPhoto = !!d.photoKey;

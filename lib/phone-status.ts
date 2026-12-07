@@ -6,11 +6,14 @@ export type PhoneElement = {
 };
 
 // One plain status line per element, written for the person holding the phone.
+// Whose turn it is always comes from the workflow's own nextReviewer rule, so a
+// consultant question stays with the consultant until they resolve it.
 export function phoneStatus(e: Element, role: Role): { status: string; yourTurn: boolean } {
   if (e.light === "green" && e.stage === stages.length - 1) return { status: "Complete", yourTurn: false };
-  const turn = nextReviewer(e) === role;
-  if (e.light === "red") return { status: turn ? "On hold · your action" : `On hold · ${nextReviewer(e).toLowerCase()}`, yourTurn: turn };
-  if (e.question) return { status: e.questionBy === role ? "Question sent · waiting" : "Question to answer", yourTurn: e.questionBy !== role };
-  return { status: turn ? "Your turn" : `Waiting on ${nextReviewer(e).toLowerCase()}`, yourTurn: turn };
+  const next = nextReviewer(e);
+  const yourTurn = next === role;
+  const waiting = `waiting on ${next.toLowerCase()}`;
+  if (e.light === "red") return { status: yourTurn ? "On hold · your action" : `On hold · ${next.toLowerCase()}`, yourTurn };
+  if (e.question) return { status: yourTurn ? "Question · your action" : `Question · ${waiting}`, yourTurn };
+  return { status: yourTurn ? "Your turn" : `Waiting on ${next.toLowerCase()}`, yourTurn };
 }
-
