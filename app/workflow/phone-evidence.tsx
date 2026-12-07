@@ -25,15 +25,18 @@ export default function PhoneEvidence({ elementId }: { elementId: string }) {
 
   useEffect(() => {
     let live = true;
-    fetch(`/api/scans?elementId=${encodeURIComponent(elementId)}`, { cache: "no-store" })
+    // Load now and again whenever this tab regains focus, like the rest of the workflow page.
+    const load = () => fetch(`/api/scans?elementId=${encodeURIComponent(elementId)}`, { cache: "no-store" })
       .then(async (res) => {
         const body = await res.json().catch(() => ({}));
         if (!live) return;
-        if (res.ok) setData(body as Result);
+        if (res.ok) { setData(body as Result); setError(""); }
         else setError(body.error ?? "Could not load phone evidence.");
       })
       .catch(() => live && setError("Could not reach the server."));
-    return () => { live = false; };
+    load();
+    window.addEventListener("focus", load);
+    return () => { live = false; window.removeEventListener("focus", load); };
   }, [elementId]);
 
   if (error) return <section className="phone-evidence"><h3>From the phone</h3><p className="hint">{error}</p></section>;

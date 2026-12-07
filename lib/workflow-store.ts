@@ -18,4 +18,3 @@ export async function loadHistory(): Promise<{ model: Model; seq: number }> {
   const history: StoredOp[] = rows.map((r) => ({ role: r.role, by: r.user_name, at: r.at, op: r.op }));
   return { model: replayLegacy(history), seq: latest[0].seq };
 }
-
