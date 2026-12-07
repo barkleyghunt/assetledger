@@ -21,6 +21,8 @@ export default function RootLayout() {
         <Stack.Screen name="capture/photo-set" options={{ title: "Photo set" }} />
         <Stack.Screen name="defect/new" options={{ title: "Record defect", presentation: "modal" }} />
         <Stack.Screen name="settings" options={{ title: "Settings" }} />
+        <Stack.Screen name="pair-scan" options={{ title: "Scan QR code" }} />
+        <Stack.Screen name="pair" options={{ title: "Connect phone", presentation: "modal" }} />
       </Stack>
     </>
   );

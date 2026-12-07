@@ -36,6 +36,22 @@ CREATE TABLE IF NOT EXISTS device_tokens (
   revoked_at  TIMESTAMPTZ
 );
 
+-- A public id for each phone, so the website never needs to show a token's hash.
+ALTER TABLE device_tokens ADD COLUMN IF NOT EXISTS id UUID NOT NULL DEFAULT gen_random_uuid();
+CREATE UNIQUE INDEX IF NOT EXISTS device_tokens_id_idx ON device_tokens (id);
+
+-- One-time codes for connecting a phone by QR. The website shows the code; the phone
+-- swaps it once for its own device token. Only a SHA-256 hash is stored. Codes expire
+-- after 10 minutes and cannot be used twice.
+CREATE TABLE IF NOT EXISTS device_pairings (
+  code_hash   TEXT PRIMARY KEY,
+  user_id     TEXT        NOT NULL REFERENCES user_roles(user_id),
+  label       TEXT        NOT NULL,
+  expires_at  TIMESTAMPTZ NOT NULL,
+  used_at     TIMESTAMPTZ,
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 -- Scans uploaded from the phone. Files live in Cloudflare R2 under file_prefix.
 CREATE TABLE IF NOT EXISTS scans (
   id            TEXT PRIMARY KEY,

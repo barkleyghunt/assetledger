@@ -93,7 +93,7 @@ export default function Workflow() {
   async function markRead(ids:number[]) {const error=await send({op:"markRead",ids});if(error)setMessage(error);}
   function taskLabel(e:Element) {return canContinue(e) ? "Ready to continue · no blocking hold" : !e.submitted ? "Prepare evidence and submit for internal check" : !e.contractorPassed || e.contractorHold ? "Contractor internal verification required" : "Awaiting consultant approval / hold release";}
   return <div className="flow-page">
-    <header className="flow-header"><Link href="/" className="flow-brand">▦ asset<span>ledger</span></Link><span>Northline Campus / Workflow lab</span><Link href="/">← Main workspace</Link></header>
+    <header className="flow-header"><Link href="/" className="flow-brand">▦ asset<span>ledger</span></Link><span>Northline Campus / Workflow lab</span><nav style={{display:"flex",gap:16}}><Link href="/phones">Phones</Link><Link href="/">← Main workspace</Link></nav></header>
     <main className="flow-main">
       <div className="demo-banner">SHARED RECORD · Changes are saved and seen by everyone on the project. Each entry records who acted. Synthetic drawing and scenarios. No actual files, email or push delivery. Scenario stages are separate from the catalogue’s sample snapshots.</div>
       <div className="page-heading"><div><div className="eyebrow">FROM REMOVAL TO STORAGE</div><h1>Keep every element moving.</h1><p>Stage checks, conversations and decisions in one connected view.</p></div><p className="role-switch">Signed in as <strong>{me.name}</strong> · {role}</p></div>
