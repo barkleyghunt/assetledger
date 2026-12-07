@@ -50,15 +50,24 @@ jobs:
           jq -n --rawfile prompt "$RUNNER_TEMP/review/prompt.txt" \
             '{model: "claude-sonnet-5-5", max_tokens: 6000, messages: [{role: "user", content: $prompt}]}' \
             > "$RUNNER_TEMP/review/request.json"
+          if [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo '{"error":{"type":"missing_secret","message":"The ANTHROPIC_API_KEY repository secret is not set."}}' > "$RUNNER_TEMP/review/response.json"
+          else
           curl -sS https://api.anthropic.com/v1/messages \
             -H "x-api-key: $ANTHROPIC_API_KEY" \
             -H "anthropic-version: 2023-06-01" \
             -H "content-type: application/json" \
             -d @"$RUNNER_TEMP/review/request.json" \
-            > "$RUNNER_TEMP/review/response.json"
+            > "$RUNNER_TEMP/review/response.json" || true
+          fi
           # Keep only the text blocks; thinking blocks are not part of the review.
           if jq -e '.error' "$RUNNER_TEMP/review/response.json" >/dev/null 2>&1; then
-            echo "Review could not run: API returned an error." > "$RUNNER_TEMP/review/comment.md"
+            # Show the API's own error type and message (never the key) so the cause can be fixed.
+            jq -r '"Review could not run: API returned an error.\n\n- Type: `\(.error.type // "unknown")`\n- Message: \(.error.message // "none")"' \
+              "$RUNNER_TEMP/review/response.json" > "$RUNNER_TEMP/review/comment.md"
+          elif ! jq -e '.content' "$RUNNER_TEMP/review/response.json" >/dev/null 2>&1; then
+            # Not an API response at all (for example an empty reply or a network failure).
+            echo "Review could not run: no usable response from the API (missing ANTHROPIC_API_KEY secret or network problem)." > "$RUNNER_TEMP/review/comment.md"
           else
             jq -r '[.content[] | select(.type == "text") | .text] | join("\n")' \
               "$RUNNER_TEMP/review/response.json" > "$RUNNER_TEMP/review/comment.md"
