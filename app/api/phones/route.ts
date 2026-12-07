@@ -52,7 +52,7 @@ export async function POST(request: Request) {
       INSERT INTO device_pairings (code_hash, user_id, label, expires_at)
       VALUES (${pairing}, ${who.userId}, ${label}, now() + make_interval(mins => ${pairingMinutes}))
       RETURNING expires_at AS "expiresAt"`) as { expiresAt: string }[];
-    return Response.json({ link: pairingLink(server, code, who.name), pairing, server, expiresAt: row.expiresAt }, { status: 201 });
+    return Response.json({ link: pairingLink(server, code), pairing, server, expiresAt: row.expiresAt }, { status: 201 });
   } catch (error) {
     logDbError("phones pair", error);
     return Response.json({ error: "Database unavailable." }, { status: 503 });

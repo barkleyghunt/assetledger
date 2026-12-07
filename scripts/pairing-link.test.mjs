@@ -6,7 +6,7 @@ import { cleanLabel, pairingLink } from '../lib/device-pairing.ts';
 const code = 'A'.repeat(43);
 
 test('the phone reads the link the website makes', () => {
-  assert.deepEqual(parsePairingLink(pairingLink('https://assetledger.example.com', code, 'Barkley Hunt')), { server: 'https://assetledger.example.com', code });
+  assert.deepEqual(parsePairingLink(pairingLink('https://assetledger.example.com', code)), { server: 'https://assetledger.example.com', code });
 });
 
 test('only https servers and well-formed codes are accepted', () => {
@@ -23,8 +23,8 @@ test('other QR codes are ignored', () => {
   assert.equal(parsePairingLink('not a url'), null);
 });
 
-test('the link carries whose account the code is for', () => {
-  assert.equal(new URL(pairingLink('https://a.example.com', code, 'Barkley Hunt')).searchParams.get('for'), 'Barkley Hunt');
+test('the link carries only the server and the code', () => {
+  assert.deepEqual([...new URL(pairingLink('https://a.example.com', code)).searchParams.keys()].sort(), ['code', 'server']);
 });
 
 test('phone names are trimmed and limited', () => {

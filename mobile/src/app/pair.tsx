@@ -7,7 +7,7 @@ import { checkPairing, pairPhone, refreshElements } from "../lib/sync";
 // Opened by scanning in the app or by the phone's own camera (assetledger://pair?server=…&code=…).
 // Always asks first, so a stray QR code can't connect this phone to a server you didn't choose.
 export default function PairScreen() {
-  const params = useLocalSearchParams<{ server?: string; code?: string; for?: string }>();
+  const params = useLocalSearchParams<{ server?: string; code?: string }>();
   const pairing = checkPairing(params.server, params.code);
   const [busy, setBusy] = useState(false);
 
@@ -20,7 +20,6 @@ export default function PairScreen() {
     );
   }
   const host = new URL(pairing.server).host;
-  const account = typeof params.for === "string" ? params.for.slice(0, 80) : "";
 
   const connect = async () => {
     setBusy(true);
@@ -40,8 +39,8 @@ export default function PairScreen() {
     <View style={[styles.screen, styles.content]}>
       <Text style={styles.title}>Connect this phone?</Text>
       <Text style={[styles.body, { marginVertical: 12 }]}>
-        It will send scans, photos and defects to {host}
-        {account ? ` as ${account}` : ""}. Only continue if you made this code yourself.
+        It will send scans, photos and defects to {host}. Only continue if you made this code yourself on the
+        website&apos;s Phones page.
       </Text>
       <Button title={busy ? "Connecting…" : "Connect"} onPress={connect} disabled={busy} />
       <Button title="Cancel" kind="secondary" onPress={() => router.back()} disabled={busy} />

@@ -63,7 +63,6 @@ test('making a code stores only its hash, for the signed-in person, and returns 
   assert.equal(link.searchParams.get('server'), 'https://ledger.example.com');
   const sent = link.searchParams.get('code');
   assert.equal(body.pairing, sha(sent));
-  assert.equal(link.searchParams.get('for'), 'Me');
   assert.ok(seen.includes(sha(sent)) && !seen.includes(sent));
   assert.ok(seen.includes('me') && seen.includes('Site phone'));
 });

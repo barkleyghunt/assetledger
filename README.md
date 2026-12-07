@@ -166,7 +166,7 @@ Repeat syncs are safe. A scan's files and capture details are fixed once receive
 
 Not built yet: a 3D model viewer on the web, photo-set processing into 3D models, and checking that uploaded files exist before a scan is recorded.
 
-`npm test` includes checks that storage paths are built only from safe IDs and file names, that phone statuses follow the workflow's turn rules, and that phone connect codes work once, expire, are stored only as hashes, and reach only your own phones.
+`npm test` includes checks that storage paths are built only from safe IDs and file names, that phone statuses follow the workflow's turn rules, and that phone connect codes are stored only as hashes, are only accepted while unused and unexpired (checked on the query; there is no database-backed test yet), and reach only your own phones.
 
 ## Set or reset an account password
 

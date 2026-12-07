@@ -9,13 +9,12 @@ export function newSecret(): string {
   return randomBytes(32).toString("base64url");
 }
 
-// What the QR holds. The phone app opens assetledger:// links, and asks before connecting,
-// showing the server and whose account the code is for.
-export function pairingLink(server: string, code: string, account: string): string {
+// What the QR holds. The phone app opens assetledger:// links, and asks before connecting.
+// Nothing else goes in the link: anything in it could be faked by whoever made the QR.
+export function pairingLink(server: string, code: string): string {
   const url = new URL("assetledger://pair");
   url.searchParams.set("server", server);
   url.searchParams.set("code", code);
-  url.searchParams.set("for", account.slice(0, 80));
   return url.toString();
 }
 
