@@ -156,14 +156,15 @@ Setup:
 
 Routes:
 
+- `GET /api/device/elements`: the shared element list for the phone, with each element's stage and one plain status ("Your turn", "On hold · consultant", "Question · your action", "Complete"). Whose turn it is comes from the workflow's own rules. The phone loads it when its list opens and after every sync.
 - `GET /api/device/whoami`, `POST /api/device/uploads`, `POST /api/device/scans`, `POST /api/device/defects`: phone only, `Authorization: Bearer <device token>`. The proxy lets `/api/device/*` through and each route checks the token.
-- `GET /api/scans?elementId=...`: signed-in web users. Returns scans and defects with 15-minute download links.
+- `GET /api/scans?elementId=...`: signed-in web users. Returns scans and defects with 15-minute download links, and `filesAvailable`. Before R2 is set up, records still load and file links are `null`. Each workflow element shows these under **From the phone**.
 
 Repeat syncs are safe. A scan's files and capture details are fixed once received; only its scale check, measurements and notes can be updated, and each update is logged. A defect already received is not changed. Phone uploads never record consultant decisions.
 
-Not built yet: showing scans and the 3D model on the web asset pages (the API is ready), photo-set processing into 3D models, and checking that uploaded files exist before a scan is recorded.
+Not built yet: a 3D model viewer on the web, photo-set processing into 3D models, and checking that uploaded files exist before a scan is recorded.
 
-`node --test lib/r2.test.mjs` checks that storage paths are built only from safe IDs and file names.
+`npm test` includes checks that storage paths are built only from safe IDs and file names, and that phone statuses follow the workflow's turn rules.
 
 ## Set or reset an account password
 

@@ -1,5 +1,6 @@
 import { Directory, File, UploadType } from "expo-file-system";
 import * as SecureStore from "expo-secure-store";
+import type { ServerElement } from "./types";
 import {
   isScanSynced,
   listMeasurements,
@@ -7,6 +8,7 @@ import {
   markDefectSynced,
   markScanFilesUploaded,
   markScanSynced,
+  saveServerElements,
   unsyncedDefects,
   unsyncedScans,
 } from "./db";
@@ -56,6 +58,20 @@ async function uploadFile(s: Settings, file: File, request: Record<string, unkno
 }
 
 const contentTypes: Record<string, string> = { obj: "model/obj", usdz: "model/vnd.usdz+zip", jpg: "image/jpeg" };
+
+// Loads the element list and statuses from the web app. Returns false when the phone isn't set up
+// or can't reach the server, so callers can keep showing what is already stored.
+export async function refreshElements(): Promise<boolean> {
+  const s = await loadSettings();
+  if (!s) return false;
+  try {
+    const { elements } = await api<{ elements: ServerElement[] }>(s, "/api/device/elements");
+    saveServerElements(elements);
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export type SyncReport = { scans: number; defects: number; errors: string[] };
 
@@ -141,5 +157,7 @@ export async function syncAll(onProgress?: (message: string) => void): Promise<S
       report.errors.push(`${d.elementId} ${d.type}: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
+  onProgress?.("Updating element list");
+  await refreshElements();
   return report;
 }

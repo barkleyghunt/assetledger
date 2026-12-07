@@ -9,6 +9,17 @@ export type Element = {
   location: string;
   material: string;
   createdAt: string;
+  // From the web app's workflow. Null for an element added on this phone that the server doesn't know yet.
+  stageName: string | null;
+  light: "red" | "amber" | "green" | null;
+  status: string | null;
+  yourTurn: boolean;
+};
+
+// One element as GET /api/device/elements returns it.
+export type ServerElement = {
+  id: string; name: string; location: string; stage: number; stageName: string;
+  light: "red" | "amber" | "green"; status: string; yourTurn: boolean;
 };
 
 export type Scan = {
