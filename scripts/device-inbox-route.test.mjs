@@ -46,34 +46,50 @@ test('no token, no inbox', async () => {
 });
 
 test("each role sees only its own notifications, with the element's name", async () => {
-  const contractor = await (await handler('Contractor').GET(get())).json();
-  assert.deepEqual(contractor.notices.map((n) => n.id), [5, 6]);
-  assert.equal(contractor.unread, 2);
-  assert.equal(contractor.notices[0].elementName, model.createModel().elements.find((e) => e.id === 'JW-582').name);
-  const consultant = await (await handler('Consultant').GET(get())).json();
-  assert.deepEqual(consultant.notices.map((n) => n.id), [4]);
+  const seed = model.createModel();
+  for (const role of ['Contractor', 'Consultant']) {
+    const body = await (await handler(role).GET(get())).json();
+    const mine = seed.notices.filter((n) => n.recipient === role);
+    assert.deepEqual(body.notices.map((n) => n.id), mine.map((n) => n.id));
+    assert.equal(body.unread, mine.filter((n) => !n.read).length);
+    const first = body.notices[0];
+    assert.equal(first.elementName, seed.elements.find((e) => e.id === first.element)?.name ?? '');
+  }
 });
 
 test('marking read is saved under the person and returns the updated inbox', async () => {
   const h = handler('Contractor');
-  const res = await h.POST(post({ seq: 7, ids: [5] }));
+  const mine = model.createModel().notices.filter((n) => n.recipient === 'Contractor' && !n.read);
+  const res = await h.POST(post({ seq: 7, ids: [mine[0].id] }));
   assert.equal(res.status, 200);
   const body = await res.json();
-  assert.equal(body.unread, 1);
+  assert.equal(body.unread, mine.length - 1);
   assert.equal(body.seq, 8);
   assert.equal(h.saves[0].who.name, 'Pat Mason');
 });
 
 test("another role's notification can't be marked from the phone", async () => {
   const h = handler('Contractor');
-  const res = await h.POST(post({ seq: 7, ids: [4] }));
+  const theirs = model.createModel().notices.find((n) => n.recipient === 'Consultant');
+  const res = await h.POST(post({ seq: 7, ids: [theirs.id] }));
   assert.equal(res.status, 422);
   assert.equal(h.saves.length, 0);
 });
 
 test('out of date: 409 with the latest inbox; a nameless phone must sign in again', async () => {
-  const stale = await handler('Contractor').POST(post({ seq: 3, ids: [5] }));
+  const id = model.createModel().notices.find((n) => n.recipient === 'Contractor').id;
+  const stale = await handler('Contractor').POST(post({ seq: 3, ids: [id] }));
   assert.equal(stale.status, 409);
   assert.equal((await stale.json()).seq, 7);
-  assert.equal((await handler('Contractor', '').POST(post({ seq: 7, ids: [5] }))).status, 403);
+  assert.equal((await handler('Contractor', '').POST(post({ seq: 7, ids: [id] }))).status, 403);
+});
+
+test('bad requests are refused before anything is saved', async () => {
+  const h = handler('Contractor');
+  assert.equal((await h.POST(new Request('https://x.test/api/device/inbox', { method: 'POST', body: 'not json' }))).status, 400);
+  for (const ids of ['5', ['x'], []]) {
+    const res = await h.POST(post({ seq: 7, ids })).catch((e) => e);
+    assert.ok(res instanceof Error || res.status >= 400, JSON.stringify(ids));
+  }
+  assert.equal(h.saves.length, 0);
 });

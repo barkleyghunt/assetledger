@@ -42,8 +42,13 @@ export default function InboxScreen() {
     }
   };
 
+  // Opening marks it read quietly: if that fails, it simply stays unread for next time.
   const open = (n: InboxNotice) => {
-    if (!n.read) void mark([n.id]);
+    if (!n.read && inbox) {
+      markInboxRead(inbox.seq, [n.id])
+        .then((r) => setInbox(r))
+        .catch(() => undefined);
+    }
     if (n.element && getElement(n.element)) router.push({ pathname: "/element/[id]", params: { id: n.element } });
   };
 

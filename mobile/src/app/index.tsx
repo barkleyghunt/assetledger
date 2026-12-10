@@ -24,7 +24,7 @@ export default function ElementsScreen() {
       let active = true;
       getInbox()
         .then((r) => active && setUnread(r.unread))
-        .catch(() => undefined);
+        .catch(() => active && setUnread(0));
       return () => {
         active = false;
       };
