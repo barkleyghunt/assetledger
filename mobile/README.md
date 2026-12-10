@@ -15,7 +15,7 @@ The Next.js web app in the repo root stays the place for consultant review and a
 - **History**: every capture, measurement, scale check and defect is logged. There are no edit or delete functions for the log.
 - **Sync**: sends scans, photos and defects to the web app. Files upload straight to Cloudflare R2. Set the web app address and device token in **Settings** (the token is kept in secure storage). Anything not yet sent shows on the **Sync** button, and a failed sync can be repeated safely.
 
-With signal, the phone also takes stage actions under the web app's own Contractor/Consultant rules (the server checks every one). A consultant's phone can approve and release holds, so disconnect a lost phone at once on the website's Phones page. Plan changes stay in the web app. Phones connected before names were recorded must sign out and in again before taking actions, so the history shows the person's name.
+With signal, the phone also takes stage actions under the web app's own Contractor/Consultant rules (the server checks every one). A consultant's phone can approve and release holds, so disconnect a lost phone at once on the website's Phones page. Plan changes stay in the web app. The bell on the Elements screen opens the inbox (same notifications as the website's); tapping one marks it read and opens its element. Phones connected before names were recorded must sign out and in again before taking actions, so the history shows the person's name.
 
 ## Not built yet
 

@@ -5,7 +5,7 @@ import { colors, formatDate, Ionicons, Photo, StatusBadge, styles } from "../com
 import { describeSync, onSyncFinished, requestSync, useSyncState } from "../lib/auto-sync";
 import { lastElementRefresh, listElements } from "../lib/db";
 import { elementPhotos } from "../lib/photos";
-import { refreshElements } from "../lib/sync";
+import { getInbox, refreshElements } from "../lib/sync";
 
 type Filter = "all" | "turn" | "hold";
 
@@ -17,6 +17,19 @@ export default function ElementsScreen() {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
   const sync = useSyncState();
+  // Unread notifications for the bell; checked each time this screen comes into view.
+  const [unread, setUnread] = useState(0);
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      getInbox()
+        .then((r) => active && setUnread(r.unread))
+        .catch(() => undefined);
+      return () => {
+        active = false;
+      };
+    }, []),
+  );
 
   const reload = useCallback(() => {
     setElements(listElements());
@@ -79,9 +92,25 @@ export default function ElementsScreen() {
       <Stack.Screen
         options={{
           headerRight: () => (
-            <Pressable accessibilityRole="button" accessibilityLabel="Settings" onPress={() => router.push("/settings")} hitSlop={12} style={{ minHeight: 44, minWidth: 44, alignItems: "center", justifyContent: "center" }}>
-              <Ionicons name="settings-outline" size={24} color={colors.text} />
-            </Pressable>
+            <View style={{ flexDirection: "row" }}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={unread ? `Inbox, ${unread} unread` : "Inbox"}
+                onPress={() => router.push("/inbox")}
+                hitSlop={8}
+                style={{ minHeight: 44, minWidth: 44, alignItems: "center", justifyContent: "center" }}
+              >
+                <Ionicons name="notifications-outline" size={24} color={colors.text} />
+                {unread ? (
+                  <View style={{ position: "absolute", top: 4, right: 2, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4, backgroundColor: colors.red, alignItems: "center", justifyContent: "center" }}>
+                    <Text style={{ color: "#fff", fontSize: 11, fontWeight: "700" }}>{unread > 99 ? "99+" : unread}</Text>
+                  </View>
+                ) : null}
+              </Pressable>
+              <Pressable accessibilityRole="button" accessibilityLabel="Settings" onPress={() => router.push("/settings")} hitSlop={8} style={{ minHeight: 44, minWidth: 44, alignItems: "center", justifyContent: "center" }}>
+                <Ionicons name="settings-outline" size={24} color={colors.text} />
+              </Pressable>
+            </View>
           ),
         }}
       />

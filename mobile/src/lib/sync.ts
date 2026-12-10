@@ -1,6 +1,6 @@
 import { Directory, File, UploadType } from "expo-file-system";
 import * as SecureStore from "expo-secure-store";
-import type { ServerElement, WorkflowDetail, WorkflowOp } from "./types";
+import type { ServerElement, WorkflowDetail, WorkflowOp, Inbox } from "./types";
 import { errorMessage } from "./errors";
 import {
   isScanSynced,
@@ -104,6 +104,34 @@ export async function getWorkflow(elementId: string): Promise<{ seq: number; me:
   const s = await loadSettings();
   if (!s) throw new SignedOutError("Sign in under Settings first.");
   return api(s, `/api/device/workflow?element=${encodeURIComponent(elementId)}`);
+}
+
+export async function getInbox(): Promise<Inbox> {
+  const s = await loadSettings();
+  if (!s) throw new SignedOutError("Sign in under Settings first.");
+  return api(s, "/api/device/inbox");
+}
+
+// Marks notifications read. If someone else saved first, retries once on the latest version.
+export async function markInboxRead(seq: number, ids: number[]): Promise<Inbox> {
+  const s = await loadSettings();
+  if (!s) throw new SignedOutError("Sign in under Settings first.");
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const res = await request(`${s.serverUrl}/api/device/inbox`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${s.token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ seq, ids }),
+    });
+    const data = (await res.json().catch(() => ({}))) as Partial<Inbox>;
+    if (res.status === 409 && typeof data.seq === "number" && attempt === 0) {
+      seq = data.seq;
+      continue;
+    }
+    if (res.status === 401 && !("protection" in data)) throw new SignedOutError("This phone was signed out. Sign in again under Settings.");
+    if (!res.ok || typeof data.seq !== "number" || !Array.isArray(data.notices)) throw new Error(errorMessage(data, res.status));
+    return { seq: data.seq, unread: data.unread ?? 0, notices: data.notices };
+  }
+  throw new Error("Someone else kept updating the workflow. Try again.");
 }
 
 export class ConflictError extends Error {
