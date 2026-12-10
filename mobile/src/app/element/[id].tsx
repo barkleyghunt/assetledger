@@ -1,24 +1,36 @@
 import { router, Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
-import { useCallback, useState } from "react";
-import { Alert, ScrollView, Text, View } from "react-native";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { ActionSheetIOS, Alert, Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LidarScanner } from "../../../modules/lidar-scanner";
-import { Button, Card, formatDate, Section, severityColor, StatusPill, styles } from "../../components/ui";
+import { colors, formatDate, Ionicons, Photo, severityColor, StageBar, StatusBadge, styles } from "../../components/ui";
+import { STAGE_COUNT } from "../../lib/config";
 import { addScan, getElement, listDefects, listEvents, listScans, newId } from "../../lib/db";
+import { elementPhotos } from "../../lib/photos";
 import { methodLabels } from "../../lib/types";
 
+// One element: its photos first, where it stands, details behind a tap, and one main button.
 export default function ElementScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [version, setVersion] = useState(0);
   const refresh = () => setVersion((v) => v + 1);
   useFocusEffect(useCallback(() => refresh(), []));
   const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState<"scans" | "defects" | "history" | null>(null);
+  const [photoIndex, setPhotoIndex] = useState(0);
+  const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
 
-  const element = getElement(id);
-  if (!element) return <Text style={[styles.body, { padding: 16 }]}>Element not found.</Text>;
-  const scans = listScans(element.id);
-  const defects = listDefects(element.id);
-  const events = listEvents(element.id);
-  void version;
+  // Read once per visit or change, not on every swipe or row tap.
+  const data = useMemo(() => {
+    void version;
+    const element = getElement(id);
+    if (!element) return null;
+    return { element, scans: listScans(id), defects: listDefects(id), events: listEvents(id), photos: elementPhotos(id) };
+  }, [id, version]);
+  if (!data) return <Text style={[styles.body, { padding: 20 }]}>Element not found.</Text>;
+  const { element, scans, defects, events, photos } = data;
+  const stage = element.stage == null ? null : Math.min(Math.max(element.stage, 0), STAGE_COUNT - 1);
 
   const lidar = LidarScanner.isLidarAvailable();
   const room = LidarScanner.isRoomPlanAvailable();
@@ -46,78 +58,160 @@ export default function ElementScreen() {
     }
   };
 
+  // The one main action on this screen: choose what to capture.
+  const capture = () => {
+    const options: { label: string; run: () => void }[] = [
+      ...(lidar ? [{ label: "Surface scan (LiDAR)", run: () => void runLidar("surface") }] : []),
+      ...(room ? [{ label: "Room layout (LiDAR)", run: () => void runLidar("room") }] : []),
+      { label: "Photo set", run: () => router.push({ pathname: "/capture/photo-set", params: { elementId: element.id } }) },
+      { label: "Record a defect", run: () => router.push({ pathname: "/defect/new", params: { elementId: element.id } }) },
+    ];
+    if (Platform.OS === "ios") {
+      ActionSheetIOS.showActionSheetWithOptions(
+        { title: `Capture for ${element.id}`, message: lidar ? undefined : "No LiDAR on this phone. Put a tape or scale bar in shot for photo sets.", options: [...options.map((o) => o.label), "Cancel"], cancelButtonIndex: options.length },
+        (i) => options[i]?.run(),
+      );
+    } else {
+      Alert.alert(`Capture for ${element.id}`, lidar ? undefined : "No LiDAR on this phone. Put a tape or scale bar in shot for photo sets.", [...options.map((o) => ({ text: o.label, onPress: o.run })), { text: "Cancel", style: "cancel" as const }]);
+    }
+  };
+
+  const scaleChecked = scans.filter((s) => s.refTapeMm != null).length;
+  const latest = events[0];
+
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={styles.content}>
+    <View style={styles.screen}>
       <Stack.Screen options={{ title: element.id }} />
-      <Text style={styles.title}>{element.name}</Text>
-      {element.location ? <Text style={styles.muted}>{element.location}</Text> : null}
-      {element.material ? <Text style={styles.muted}>{element.material}</Text> : null}
-      {element.status ? (
-        <Card>
-          <Text style={styles.body}>{element.stageName}</Text>
-          <StatusPill light={element.light} label={element.status} />
-        </Card>
-      ) : null}
-
-      <Section title="Capture">
-        {lidar ? (
-          <>
-            <Button title="Surface scan (LiDAR)" onPress={() => runLidar("surface")} disabled={busy} />
-            {room ? <Button title="Room layout (LiDAR)" kind="secondary" onPress={() => runLidar("room")} disabled={busy} /> : null}
-          </>
-        ) : null}
-        <Button
-          title="Photo set"
-          kind={lidar ? "secondary" : "primary"}
-          onPress={() => router.push({ pathname: "/capture/photo-set", params: { elementId: element.id } })}
-        />
-        <Button title="Record defect" kind="secondary" onPress={() => router.push({ pathname: "/defect/new", params: { elementId: element.id } })} />
-        {!lidar ? <Text style={styles.note}>No LiDAR on this phone. Photo sets are stored for processing later and need a scale reference in shot.</Text> : null}
-      </Section>
-
-      <Section title={`Scans (${scans.length})`}>
-        {scans.length === 0 ? <Text style={styles.muted}>No scans yet.</Text> : null}
-        {scans.map((s) => (
-          <Card key={s.id} onPress={() => router.push({ pathname: "/scan/[id]", params: { id: s.id } })}>
-            <Text style={styles.body}>{methodLabels[s.method]}</Text>
-            <Text style={styles.muted}>{formatDate(s.capturedAt)}</Text>
-            <Text style={styles.note}>
-              {s.method === "photo-set" ? `${s.photoCount ?? 0} photos` : s.method === "lidar-room" ? `${s.faceCount ?? 0} surfaces` : `${(s.vertexCount ?? 0).toLocaleString()} points`}
-              {s.refTapeMm != null ? " · scale checked" : " · no scale check"}
-            </Text>
-          </Card>
-        ))}
-      </Section>
-
-      <Section title={`Defects (${defects.length})`}>
-        {defects.length === 0 ? <Text style={styles.muted}>No defects recorded.</Text> : null}
-        {defects.map((d) => (
-          <Card key={d.id}>
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-              <View style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: severityColor(d.severity) }} />
-              <Text style={styles.body}>
-                {d.type} · severity {d.severity}
-              </Text>
-            </View>
-            <Text style={styles.muted}>
-              {d.location || "Location not given"}
-              {d.sizeMm != null ? ` · ${d.sizeMm} mm` : ""}
-            </Text>
-            {d.proposedRepair ? <Text style={styles.note}>Proposed: {d.proposedRepair}</Text> : null}
-            <Text style={styles.note}>Awaiting consultant review in the web app.</Text>
-          </Card>
-        ))}
-      </Section>
-
-      <Section title="History">
-        {events.map((e) => (
-          <View key={e.id} style={{ marginBottom: 10 }}>
-            <Text style={styles.muted}>{formatDate(e.createdAt)}</Text>
-            <Text style={styles.body}>{e.text}</Text>
+      <ScrollView contentContainerStyle={{ paddingBottom: 120 + insets.bottom }}>
+        {photos.length ? (
+          <View>
+            <ScrollView
+              horizontal
+              pagingEnabled
+              showsHorizontalScrollIndicator={false}
+              onMomentumScrollEnd={(e) => setPhotoIndex(Math.round(e.nativeEvent.contentOffset.x / width))}
+              accessibilityLabel={`${photos.length} photos of ${element.name}`}
+            >
+              {photos.map((uri) => (
+                <View key={uri} style={{ width }}>
+                  <Photo uri={uri} height={320} />
+                </View>
+              ))}
+            </ScrollView>
+            {photos.length > 1 ? (
+              <View style={{ position: "absolute", right: 16, bottom: 14, backgroundColor: "rgba(28,28,30,0.75)", borderRadius: 12, paddingHorizontal: 10, paddingVertical: 5 }}>
+                <Text style={{ color: "#fff", fontSize: 13, fontWeight: "600" }}>
+                  {photoIndex + 1} / {photos.length}
+                </Text>
+              </View>
+            ) : null}
           </View>
-        ))}
-        <Text style={styles.note}>Phone records. Sync sends them to the web app, where consultants make approvals.</Text>
-      </Section>
-    </ScrollView>
+        ) : (
+          <Photo height={320} label="No photos yet · tap Capture" />
+        )}
+
+        <View style={{ padding: 20 }}>
+          <Text style={{ fontSize: 24, fontWeight: "700", color: colors.text }}>{element.name}</Text>
+          <Text style={{ fontSize: 15, color: colors.muted, marginTop: 4 }}>{[element.id, element.location].filter(Boolean).join(" · ")}</Text>
+
+          {element.status ? (
+            <View style={{ marginTop: 18, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.border, gap: 10 }}>
+              <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
+                <StatusBadge light={element.light} label={element.status} />
+                {stage != null ? <Text style={{ fontSize: 14, color: colors.muted }}>Stage {stage + 1} of {STAGE_COUNT}</Text> : null}
+              </View>
+              {element.stageName ? <Text style={{ fontSize: 17, fontWeight: "600", color: colors.text }}>{element.stageName}</Text> : null}
+              {stage != null ? <StageBar stage={stage} total={STAGE_COUNT} /> : null}
+            </View>
+          ) : null}
+          <Text style={[styles.note, { marginTop: 10 }]}>This phone records evidence. Approvals are made on the website.</Text>
+
+          <View style={{ marginTop: 8 }}>
+            <Row
+              title="Scans"
+              summary={scans.length ? `${scans.length}${scaleChecked ? ` · ${scaleChecked} scale checked` : " · no scale check"}` : "None yet"}
+              open={open === "scans"}
+              onPress={() => setOpen(open === "scans" ? null : "scans")}
+            >
+              {scans.map((s) => (
+                <Pressable key={s.id} accessibilityRole="button" onPress={() => router.push({ pathname: "/scan/[id]", params: { id: s.id } })} style={{ paddingVertical: 10, minHeight: 44 }}>
+                  <Text style={styles.body}>{methodLabels[s.method]}</Text>
+                  <Text style={{ fontSize: 14, color: colors.muted }}>
+                    {formatDate(s.capturedAt)} ·{" "}
+                    {s.method === "photo-set" ? `${s.photoCount ?? 0} photos` : s.method === "lidar-room" ? `${s.faceCount ?? 0} surfaces` : `${(s.vertexCount ?? 0).toLocaleString()} points`}
+                    {s.refTapeMm != null ? " · scale checked" : " · no scale check"}
+                    {s.synced ? "" : " · not sent yet"}
+                  </Text>
+                </Pressable>
+              ))}
+            </Row>
+            <Row
+              title="Defects"
+              summary={defects.length ? `${defects.length} · ${defects[0].type.toLowerCase()}` : "None recorded"}
+              open={open === "defects"}
+              onPress={() => setOpen(open === "defects" ? null : "defects")}
+            >
+              {defects.map((d) => (
+                <View key={d.id} style={{ paddingVertical: 10, flexDirection: "row", gap: 10 }}>
+                  <View style={{ width: 10, height: 10, borderRadius: 5, marginTop: 6, backgroundColor: severityColor(d.severity) }} />
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.body}>
+                      {d.type} · severity {d.severity}
+                    </Text>
+                    <Text style={{ fontSize: 14, color: colors.muted }}>
+                      {[d.location || "Location not given", d.sizeMm != null ? `${d.sizeMm} mm` : "", d.synced ? "" : "not sent yet"].filter(Boolean).join(" · ")}
+                    </Text>
+                    {d.proposedRepair ? <Text style={{ fontSize: 14, color: colors.muted }}>Proposed: {d.proposedRepair}</Text> : null}
+                  </View>
+                </View>
+              ))}
+            </Row>
+            <Row title="History" summary={latest ? formatDate(latest.createdAt) : "Nothing yet"} open={open === "history"} onPress={() => setOpen(open === "history" ? null : "history")} last>
+              {events.map((e) => (
+                <View key={e.id} style={{ paddingVertical: 8 }}>
+                  <Text style={{ fontSize: 13, color: colors.muted }}>{formatDate(e.createdAt)}</Text>
+                  <Text style={styles.body}>{e.text}</Text>
+                </View>
+              ))}
+            </Row>
+          </View>
+        </View>
+      </ScrollView>
+
+      <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 14 + insets.bottom, backgroundColor: "#fff", borderTopWidth: 1, borderTopColor: colors.border }}>
+        <Pressable
+          accessibilityRole="button"
+          onPress={capture}
+          disabled={busy}
+          style={({ pressed }) => ({ height: 52, borderRadius: 12, backgroundColor: colors.blue, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, opacity: pressed || busy ? 0.7 : 1 })}
+        >
+          <Ionicons name="camera" size={20} color="#fff" />
+          <Text style={{ color: "#fff", fontSize: 17, fontWeight: "600" }}>{busy ? "Scanning…" : "Capture"}</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
+
+// A row that opens to show its details, so the page stays short until you need them.
+function Row({ title, summary, open, onPress, children, last }: { title: string; summary: string; open: boolean; onPress: () => void; children: ReactNode; last?: boolean }) {
+  return (
+    <View style={{ borderBottomWidth: last ? 0 : 1, borderBottomColor: "#f0f0f0" }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        onPress={onPress}
+        style={{ minHeight: 56, flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}
+      >
+        <Text style={{ fontSize: 16, fontWeight: "500", color: colors.text }}>{title}</Text>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 6, flexShrink: 1, marginLeft: 12 }}>
+          <Text style={{ fontSize: 15, color: colors.muted }} numberOfLines={1}>
+            {summary}
+          </Text>
+          <Ionicons name={open ? "chevron-up" : "chevron-down"} size={18} color={colors.muted} />
+        </View>
+      </Pressable>
+      {open ? <View style={{ paddingBottom: 8 }}>{children}</View> : null}
+    </View>
   );
 }

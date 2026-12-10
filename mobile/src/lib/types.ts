@@ -10,6 +10,7 @@ export type Element = {
   material: string;
   createdAt: string;
   // From the web app's workflow. Null for an element added on this phone that the server doesn't know yet.
+  stage: number | null; // 0-based, of STAGE_COUNT
   stageName: string | null;
   light: "red" | "amber" | "green" | null;
   status: string | null;

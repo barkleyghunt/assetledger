@@ -24,6 +24,11 @@ The phone records evidence only. It has no approve or release buttons. Consultan
 - 3D viewer on Android. Android phones have no LiDAR, so they only capture photo sets.
 - PDF condition report export.
 
+## Screens
+
+- **Elements**: a photo card per element (the latest photo taken on this phone), its status from the website on the photo, search, and filters All / Your turn / On hold. Sync runs by itself; one line shows its state.
+- **Element page**: swipeable photos, a status card with the stage, Scans / Defects / History behind a tap, and one **Capture** button. The phone records evidence; approvals are made on the website.
+
 ## Accuracy
 
 iPhone LiDAR is typically within 1–2 cm at under 5 m. It's fine for condition records and quantities, not fabrication. Record a scale check on every scan you'll rely on for dimensions.

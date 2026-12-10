@@ -1,17 +1,23 @@
-import { router, useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
-import { Alert, FlatList, Pressable, Text, View } from "react-native";
-import { LidarScanner } from "../../modules/lidar-scanner";
-import { Button, Card, formatDate, StatusPill, styles } from "../components/ui";
-import { lastElementRefresh, listElements } from "../lib/db";
-import { refreshElements } from "../lib/sync";
+import { router, Stack, useFocusEffect } from "expo-router";
+import { useCallback, useMemo, useState } from "react";
+import { Alert, FlatList, Pressable, Text, TextInput, View } from "react-native";
+import { colors, formatDate, Ionicons, Photo, StatusBadge, styles } from "../components/ui";
 import { describeSync, onSyncFinished, requestSync, useSyncState } from "../lib/auto-sync";
+import { lastElementRefresh, listElements } from "../lib/db";
+import { elementPhotos } from "../lib/photos";
+import { refreshElements } from "../lib/sync";
 
+type Filter = "all" | "turn" | "hold";
+
+// The element list: a photo card per element, its status on the photo, search and two filters.
 export default function ElementsScreen() {
   const [elements, setElements] = useState(() => listElements());
-  const sync = useSyncState();
   const [refreshedAt, setRefreshedAt] = useState(() => lastElementRefresh());
   const [offline, setOffline] = useState(false);
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<Filter>("all");
+  const sync = useSyncState();
+
   const reload = useCallback(() => {
     setElements(listElements());
     setRefreshedAt(lastElementRefresh());
@@ -26,7 +32,6 @@ export default function ElementsScreen() {
         setOffline(!ok);
         if (ok) reload();
       });
-      // Reload the list whenever a sync finishes while this screen is open.
       const stopFinished = onSyncFinished(reload);
       return () => {
         live = false;
@@ -34,61 +39,121 @@ export default function ElementsScreen() {
       };
     }, [reload]),
   );
-  const lidar = LidarScanner.isLidarAvailable();
 
-  // Lists only the problems; sending itself happens automatically.
-  const showProblems = () => {
+  const covers = useMemo(() => new Map(elements.map((e) => [e.id, elementPhotos(e.id, 1)[0] ?? null])), [elements]);
+  const turnCount = elements.filter((e) => e.yourTurn).length;
+  const onHold = (e: { status: string | null }) => !!e.status?.startsWith("On hold");
+  const holdCount = elements.filter(onHold).length;
+  const q = query.trim().toLowerCase();
+  const shown = elements.filter(
+    (e) =>
+      (filter === "all" || (filter === "turn" ? e.yourTurn : onHold(e))) &&
+      (!q || `${e.id} ${e.name} ${e.location}`.toLowerCase().includes(q)),
+  );
+
+  // Sending happens by itself; tapping the line sends now or explains what didn't send.
+  const onSyncLine = () => {
     if (sync.kind === "waiting" && sync.problems.length) Alert.alert("Not sent yet", sync.problems.join("\n"));
     else if (sync.kind === "not-connected") router.push("/settings");
     else requestSync();
   };
+  const problem = sync.kind === "waiting" && sync.reason === "problem";
+
+  const chip = (value: Filter, label: string) => {
+    const on = filter === value;
+    return (
+      <Pressable
+        key={value}
+        accessibilityRole="button"
+        accessibilityState={{ selected: on }}
+        onPress={() => setFilter(value)}
+        style={{ minHeight: 40, paddingHorizontal: 16, borderRadius: 20, justifyContent: "center", backgroundColor: on ? colors.text : "#fff", borderWidth: on ? 0 : 1, borderColor: colors.border }}
+      >
+        <Text style={{ fontSize: 15, fontWeight: on ? "600" : "500", color: on ? "#fff" : colors.text }}>{label}</Text>
+      </Pressable>
+    );
+  };
 
   return (
     <View style={styles.screen}>
+      <Stack.Screen
+        options={{
+          headerRight: () => (
+            <Pressable accessibilityRole="button" accessibilityLabel="Settings" onPress={() => router.push("/settings")} hitSlop={12} style={{ minHeight: 44, minWidth: 44, alignItems: "center", justifyContent: "center" }}>
+              <Ionicons name="settings-outline" size={24} color={colors.text} />
+            </Pressable>
+          ),
+        }}
+      />
       <FlatList
-        contentContainerStyle={styles.content}
-        data={elements}
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={{ padding: 20, paddingBottom: 48 }}
+        data={shown}
         keyExtractor={(e) => e.id}
+        keyboardShouldPersistTaps="handled"
         ListHeaderComponent={
-          <View style={{ marginBottom: 12 }}>
-            <Text style={styles.muted}>
-              {lidar
-                ? "LiDAR available on this phone."
-                : "No LiDAR on this phone. Use photo sets; dimensions need a scale check."}
-            </Text>
-            {refreshedAt ? (
-              <Text style={styles.note}>
-                {offline ? "Offline · statuses as of " : "Statuses updated "}
-                {formatDate(refreshedAt)}
-              </Text>
-            ) : null}
-            <View style={{ height: 12 }} />
-            <Button title="Add element" onPress={() => router.push("/element/new")} />
-            <Pressable accessibilityRole="button" accessibilityHint="Sends now, or shows what didn't send" onPress={showProblems} style={{ paddingVertical: 10 }}>
-              <Text style={[styles.note, sync.kind === "waiting" && sync.reason === "problem" ? { color: "#b45309", fontWeight: "600" } : null]}>
-                {sync.kind === "synced" ? "✓ " : ""}
+          <View style={{ marginBottom: 8 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 10, height: 48, borderRadius: 24, paddingHorizontal: 16, backgroundColor: "#fff", borderWidth: 1, borderColor: colors.border, shadowColor: "#000", shadowOpacity: 0.06, shadowRadius: 8, shadowOffset: { width: 0, height: 2 } }}>
+              <Ionicons name="search" size={18} color={colors.text} accessibilityElementsHidden importantForAccessibility="no" />
+              <TextInput
+                value={query}
+                onChangeText={setQuery}
+                placeholder="Search by name, ID or location"
+                placeholderTextColor="#6e6e73"
+                accessibilityLabel="Search elements"
+                autoCorrect={false}
+                clearButtonMode="while-editing"
+                style={{ flex: 1, height: 48, fontSize: 16, color: colors.text }}
+              />
+            </View>
+            <View style={{ flexDirection: "row", gap: 8, marginTop: 14, flexWrap: "wrap" }}>
+              {chip("all", "All")}
+              {chip("turn", `Your turn · ${turnCount}`)}
+              {chip("hold", `On hold · ${holdCount}`)}
+            </View>
+            <Pressable accessibilityRole="button" accessibilityHint="Sends now, or shows what didn't send" onPress={onSyncLine} style={{ paddingVertical: 10, minHeight: 44, justifyContent: "center" }}>
+              <Text style={{ fontSize: 14, color: problem ? colors.amber : colors.muted, fontWeight: problem ? "600" : "400" }}>
+                {sync.kind === "synced" ? <Ionicons name="checkmark-circle" size={14} color={colors.green} /> : null}
+                {sync.kind === "synced" ? " " : ""}
                 {describeSync(sync)}
-                {sync.kind === "waiting" && sync.reason === "problem" ? " · tap to see why" : ""}
+                {problem ? " · tap to see why" : ""}
+                {offline && refreshedAt ? ` · statuses as of ${formatDate(refreshedAt)}` : ""}
               </Text>
             </Pressable>
-            <Button title="Settings" kind="secondary" onPress={() => router.push("/settings")} />
           </View>
         }
-        ListEmptyComponent={<Text style={styles.muted}>No elements yet. Sign in under Settings to load the project&apos;s elements.</Text>}
+        ListEmptyComponent={
+          <Text style={[styles.muted, { marginTop: 24, textAlign: "center" }]}>
+            {elements.length === 0 ? "No elements yet. Sign in under Settings to load the project's elements." : "Nothing matches. Try another search or filter."}
+          </Text>
+        }
+        ItemSeparatorComponent={() => <View style={{ height: 24 }} />}
         renderItem={({ item }) => (
-          <Card onPress={() => router.push({ pathname: "/element/[id]", params: { id: item.id } })}>
-            <Text style={styles.title}>{item.name}</Text>
-            <Text style={styles.muted}>
-              {item.id}
-              {item.stageName ? ` · ${item.stageName}` : ""}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${item.name}, ${item.id}${item.status ? `, ${item.status}` : ""}`}
+            onPress={() => router.push({ pathname: "/element/[id]", params: { id: item.id } })}
+            style={({ pressed }) => ({ opacity: pressed ? 0.85 : 1 })}
+          >
+            <View>
+              <Photo uri={covers.get(item.id)} height={220} radius={16} />
+              {item.status ? (
+                <View style={{ position: "absolute", top: 12, left: 12 }}>
+                  <StatusBadge light={item.light} label={item.status} />
+                </View>
+              ) : null}
+            </View>
+            <Text style={{ fontSize: 17, fontWeight: "600", color: colors.text, marginTop: 10 }}>{item.name}</Text>
+            <Text style={{ fontSize: 15, color: colors.muted, marginTop: 2 }}>
+              {[item.id, item.stageName, item.location].filter(Boolean).join(" · ")}
             </Text>
-            {item.status ? <StatusPill light={item.light} label={item.status} /> : null}
-            {item.location ? <Text style={styles.muted}>{item.location}</Text> : null}
-            <Text style={styles.note}>
-              {item.scans} scan{item.scans === 1 ? "" : "s"} · {item.defects} defect{item.defects === 1 ? "" : "s"}
-            </Text>
-          </Card>
+          </Pressable>
         )}
+        ListFooterComponent={
+          <Pressable accessibilityRole="button" onPress={() => router.push("/element/new")} style={{ paddingVertical: 20, minHeight: 44, alignItems: "center" }}>
+            <Text style={{ fontSize: 15, color: colors.blue, fontWeight: "600" }}>Add an element that isn&apos;t listed</Text>
+          </Pressable>
+        }
       />
     </View>
   );
