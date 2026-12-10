@@ -150,13 +150,15 @@ Setup:
 
 1. In Cloudflare, create an R2 bucket (e.g. `assetledger-scans`) and an API token with Object Read & Write on that bucket only.
 2. Add `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and `R2_BUCKET` to `.env.local` (see `.env.example`) and to the hosting environment. Never commit them.
-3. Run `node --env-file=.env.local scripts/migrate.mjs` to add the `device_tokens`, `device_pairings`, `scans` and `defects` tables.
-4. For each phone: sign in on the live site, open **Workflow › Phones › Connect a phone**, and scan the QR code with the phone's camera (or in the app: Settings › Scan QR code). The phone asks before connecting. Each code works once, for 10 minutes, and only its hash is stored; the phone then gets its own token. The account must already have a `user_roles` row. `scripts/create-device-token.mjs` still works for setting up a phone by hand. QR scanning uses `expo-camera`, a native module: rebuild the phone app once (`npx expo run:ios` in `mobile/`) after updating.
+3. Run `node --env-file=.env.local scripts/migrate.mjs` to add the `device_tokens`, `device_pairings`, `device_login_failures`, `scans` and `defects` tables. Check R2 with `node --env-file=.env.local scripts/check-r2.mjs` (prints no keys).
+4. For each phone: open the app's **Settings** and sign in with the same email and password as the website. Or sign in on the live site, open **Workflow › Phones › Connect a phone**, and scan the QR code with the phone's camera (or in the app: Settings › Scan QR code). The phone asks before connecting. Each code works once, for 10 minutes, and only its hash is stored; the phone then gets its own token. The account must already have a `user_roles` row. `scripts/create-device-token.mjs` still works for setting up a phone by hand. QR scanning uses `expo-camera`, a native module: rebuild the phone app once (`npx expo run:ios` in `mobile/`) after updating.
 5. To block a phone, choose **Disconnect** on the Phones page (or set `revoked_at` on its `device_tokens` row).
 
 Routes:
 
 - `GET`/`POST`/`DELETE /api/phones`: signed-in web users list their own phones, make a one-time connect code (and check or cancel it), or disconnect one of their own phones. Phones are identified by a separate id, never by their token or its hash.
+- `POST /api/device/login`: the phone signs in with the same email and password as the website. Neon Auth checks the password (the request names the app's own address, which must be in Neon's trusted domains); only accounts with a `user_roles` row get a token. The password is never stored by this server or on the phone, which keeps only its own token. Signing in again on the same phone replaces its old token. After 5 wrong passwords for an email in 15 minutes, further tries are refused here, before reaching Neon Auth.
+- `POST /api/device/logout`: the phone's own token stops working (used by Sign out on the phone).
 - `POST /api/device/pair`: the phone swaps a one-time code for its own token. Marking the code used and creating the token happen in one statement, so a code can't be used twice.
 - `GET /api/device/elements`: the shared element list for the phone, with each element's stage and one plain status ("Your turn", "On hold · consultant", "Question · your action", "Complete"). Whose turn it is comes from the workflow's own rules. The phone loads it when its list opens and after every sync.
 - `GET /api/device/whoami`, `POST /api/device/uploads`, `POST /api/device/scans`, `POST /api/device/defects`: phone only, `Authorization: Bearer <device token>`. The proxy lets `/api/device/*` through and each route checks the token.
@@ -166,7 +168,7 @@ Repeat syncs are safe. A scan's files and capture details are fixed once receive
 
 Not built yet: a 3D model viewer on the web, photo-set processing into 3D models, and checking that uploaded files exist before a scan is recorded.
 
-`npm test` includes checks that storage paths are built only from safe IDs and file names, that phone statuses follow the workflow's turn rules, and that phone connect codes are stored only as hashes, are only accepted while unused and unexpired (checked on the query; there is no database-backed test yet), and reach only your own phones.
+`npm test` includes checks that storage paths are built only from safe IDs and file names, that phone statuses follow the workflow's turn rules, and that phone connect codes are stored only as hashes, are only accepted while unused and unexpired (checked on the query; there is no database-backed test yet), and reach only your own phones; that phone sign-in checks the password only with Neon Auth, slows down repeated wrong passwords, and stores only token hashes; and that error replies are shown readably on the phone.
 
 ## Set or reset an account password
 

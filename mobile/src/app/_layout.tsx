@@ -1,8 +1,12 @@
 import { Stack } from "expo-router";
+import { useEffect } from "react";
 import { StatusBar } from "expo-status-bar";
 import { colors } from "../components/ui";
+import { startAutoSync } from "../lib/auto-sync";
 
 export default function RootLayout() {
+  // Sync runs by itself for as long as the app is open.
+  useEffect(() => startAutoSync(), []);
   return (
     <>
       <StatusBar style="light" />

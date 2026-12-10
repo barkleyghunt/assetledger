@@ -16,4 +16,4 @@ const schema = readFileSync(new URL("../db/schema.sql", import.meta.url), "utf8"
 for (const statement of splitStatements(schema)) {
   await sql.query(statement);
 }
-console.log("Migration complete: audit_events, user_roles, workflow_ops, device_tokens, device_pairings, scans and defects are ready.");
+console.log("Migration complete: audit_events, user_roles, workflow_ops, device_tokens, device_pairings, device_login_failures, scans and defects are ready.");

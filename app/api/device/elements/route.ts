@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { deviceUserRole, unauthorized } from "@/lib/auth/device";
 import { logDbError } from "@/lib/db-error";
 import { loadHistory } from "@/lib/workflow-store";
@@ -7,6 +8,8 @@ import { phoneStatus, type PhoneElement } from "@/lib/phone-status";
 
 // GET /api/device/elements — the shared element list with each element's current stage and status.
 export async function GET(request: Request) {
+  // Runs per request, never at build time (the build has no database or phone to answer).
+  await connection();
   let who;
   try {
     who = await deviceUserRole(request);

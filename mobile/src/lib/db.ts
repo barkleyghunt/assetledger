@@ -74,6 +74,16 @@ for (const [name, type] of [["stage_name", "TEXT"], ["light", "TEXT"], ["status"
   if (!elementColumns.includes(name)) db.execSync(`ALTER TABLE elements ADD COLUMN ${name} ${type}`);
 }
 
+// Called whenever a scan, measurement, scale check or defect is saved, so sync can start straight away.
+const changeListeners = new Set<() => void>();
+export function onLocalChange(listener: () => void): () => void {
+  changeListeners.add(listener);
+  return () => changeListeners.delete(listener);
+}
+function localChanged() {
+  for (const l of changeListeners) l();
+}
+
 export function newId(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
@@ -195,6 +205,7 @@ export function addScan(input: {
   );
   const detail = input.method === "photo-set" ? `${input.photoCount ?? 0} photos` : `${input.vertexCount ?? 0} points`;
   logEvent(input.elementId, `Scan captured (${input.method}, ${detail}). Scan ${input.id}.`);
+  localChanged();
 }
 
 // The scan file itself is never edited. Only the scale check can be recorded, and it is logged.
@@ -202,6 +213,7 @@ export function recordScaleCheck(scan: Scan, tapeMm: number, scanMm: number) {
   db.runSync("UPDATE scans SET ref_tape_mm = ?, ref_scan_mm = ?, synced = 0 WHERE id = ?", tapeMm, scanMm, scan.id);
   const diff = scaleDeviation(tapeMm, scanMm);
   logEvent(scan.elementId, `Scale check on scan ${scan.id}: tape ${tapeMm} mm, scan ${scanMm} mm (${diff}).`);
+  localChanged();
 }
 
 export function scaleDeviation(tapeMm: number, scanMm: number): string {
@@ -220,6 +232,7 @@ export function addMeasurements(scan: Scan, items: { label: string; mm: number }
     db.runSync("UPDATE scans SET synced = 0 WHERE id = ?", scan.id);
     const list = items.map((m) => `${m.label} ${Math.round(m.mm)} mm`).join(", ");
     logEvent(scan.elementId, `Measured on scan ${scan.id}: ${list}.`);
+    localChanged();
   }
 }
 
@@ -259,6 +272,7 @@ export function addDefect(input: Omit<Defect, "id" | "createdAt" | "synced">): s
   const size = input.sizeMm != null ? `, ${input.sizeMm} mm` : "";
   const repair = input.proposedRepair ? ` Proposed repair: ${input.proposedRepair}.` : "";
   logEvent(input.elementId, `Defect recorded: ${input.type}, severity ${input.severity}${size}, ${input.location || "location not given"}.${repair}`);
+  localChanged();
   return id;
 }
 
