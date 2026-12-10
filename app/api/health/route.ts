@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { getSql } from "@/lib/db";
 import { logDbError } from "@/lib/db-error";
 
@@ -6,6 +7,8 @@ const requiredTables = ["audit_events", "user_roles", "workflow_ops", "device_to
 // Checks that the app can reach the database and that the migration has been run.
 // Returns no connection details.
 export async function GET() {
+  // Runs per request, never at build time (the build has no database or phone to answer).
+  await connection();
   try {
     const sql = getSql();
     const rows = (await sql`

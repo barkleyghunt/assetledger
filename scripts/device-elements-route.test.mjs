@@ -12,6 +12,7 @@ function handler({ device = async () => null, history = async () => ({ model: mo
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const exports = {};
   vm.runInNewContext(compiled, { exports, Request, Response, require(name) {
+    if (name === 'next/server') return { connection: async () => {} };
     if (name === '@/lib/auth/device') return { deviceUserRole: device, unauthorized: () => Response.json({ error: 'not authorised' }, { status: 401 }) };
     if (name === '@/lib/db-error') return { logDbError: () => {} };
     if (name === '@/lib/workflow-store') return { loadHistory: history };
