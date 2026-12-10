@@ -17,7 +17,6 @@ function phoneAllows(element: string) {
     if (!model.elements.some((e) => e.id === element)) return "Element not found.";
     if (op.op === "transition") return phoneTransitions.has(op.type) ? (op.id === element ? null : "The action doesn't match this element.") : "Do this on the website.";
     if (op.op === "decideReview") return model.reviews.some((r) => r.id === op.id && r.element === element) ? null : "That review isn't for this element.";
-    if (op.op === "markRead") return null;
     return "Do this on the website.";
   };
 }

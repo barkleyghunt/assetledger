@@ -116,15 +116,15 @@ test('a contractor cannot release a consultant hold from the phone', async () =>
   assert.equal(r.saves.length, 0);
 });
 
-test('Full-Stop, comment, question and marking read go through from the phone', async () => {
+test('Full-Stop, comment and question go through from the phone; marking read waits for the phone inbox', async () => {
   const r = realHandler('Contractor');
   for (const op of [transitionOp('comment', 'GY-192'), transitionOp('question', 'GY-192'), transitionOp('hold', 'GY-192')]) {
     const res = await r.POST(post({ seq: r.state().seq, element: 'GY-192', op }));
     assert.equal(res.status, 200, op.type);
   }
   const res = await r.POST(post({ seq: r.state().seq, element: 'GY-192', op: { op: 'markRead', ids: [6] } }));
-  assert.equal(res.status, 200);
-  assert.equal(r.saves.length, 4);
+  assert.equal(res.status, 422);
+  assert.equal(r.saves.length, 3);
 });
 
 test('evidence, submit, advance and hold-point changes stay on the website', async () => {
