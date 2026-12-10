@@ -1,5 +1,5 @@
 import { router, Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { ActionSheetIOS, Alert, Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LidarScanner } from "../../../modules/lidar-scanner";
@@ -7,7 +7,8 @@ import { colors, formatDate, Ionicons, Photo, severityColor, StageBar, StatusBad
 import { STAGE_COUNT } from "../../lib/config";
 import { addScan, getElement, listDefects, listEvents, listScans, newId } from "../../lib/db";
 import { elementPhotos } from "../../lib/photos";
-import { methodLabels } from "../../lib/types";
+import { getWorkflow } from "../../lib/sync";
+import { methodLabels, type WorkflowDetail } from "../../lib/types";
 
 // One element: its photos first, where it stands, details behind a tap, and one main button.
 export default function ElementScreen() {
@@ -19,6 +20,18 @@ export default function ElementScreen() {
   const [open, setOpen] = useState<"scans" | "defects" | "history" | null>(null);
   const [photoIndex, setPhotoIndex] = useState(0);
   const { width } = useWindowDimensions();
+  // The shared workflow for this element: current status, what you can do, full history.
+  // Without signal the page still works from what's stored on the phone.
+  const [flow, setFlow] = useState<{ role: string; element: WorkflowDetail } | null>(null);
+  useEffect(() => {
+    let live = true;
+    getWorkflow(id)
+      .then((r) => live && setFlow({ role: r.me.role, element: r.element }))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [id, version]);
   const insets = useSafeAreaInsets();
 
   // Read once per visit or change, not on every swipe or row tap.
@@ -30,7 +43,17 @@ export default function ElementScreen() {
   }, [id, version]);
   if (!data) return <Text style={[styles.body, { padding: 20 }]}>Element not found.</Text>;
   const { element, scans, defects, events, photos } = data;
-  const stage = element.stage == null ? null : Math.min(Math.max(element.stage, 0), STAGE_COUNT - 1);
+  const live = flow?.element;
+  const shown = { status: live?.status ?? element.status, light: live?.light ?? element.light, stageName: live?.stageName ?? element.stageName, rawStage: live?.stage ?? element.stage };
+  const stage = shown.rawStage == null ? null : Math.min(Math.max(shown.rawStage, 0), STAGE_COUNT - 1);
+  const act = (mode: string) => router.push({ pathname: "/act/[id]", params: { id: element.id, mode } });
+  // The main button: what this person most likely needs to do next.
+  const main: { label: string; onPress: () => void; icon: "checkmark-circle" | "shield-checkmark" | "camera" } =
+    live?.complete && live.complete.blockers.length === 0
+      ? { label: live.complete.label, onPress: () => act("complete"), icon: "checkmark-circle" }
+      : live?.approve && (live.approve.blockers.length === 0 || live.reviews.length > 0)
+        ? { label: "Review", onPress: () => act("review"), icon: "shield-checkmark" }
+        : { label: "Capture", onPress: () => capture(), icon: "camera" };
 
   const lidar = LidarScanner.isLidarAvailable();
   const room = LidarScanner.isRoomPlanAvailable();
@@ -114,17 +137,28 @@ export default function ElementScreen() {
           <Text style={{ fontSize: 24, fontWeight: "700", color: colors.text }}>{element.name}</Text>
           <Text style={{ fontSize: 15, color: colors.muted, marginTop: 4 }}>{[element.id, element.location].filter(Boolean).join(" · ")}</Text>
 
-          {element.status ? (
+          {shown.status ? (
             <View style={{ marginTop: 18, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.border, gap: 10 }}>
               <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
-                <StatusBadge light={element.light} label={element.status} />
+                <StatusBadge light={shown.light} label={shown.status} />
                 {stage != null ? <Text style={{ fontSize: 14, color: colors.muted }}>Stage {stage + 1} of {STAGE_COUNT}</Text> : null}
               </View>
-              {element.stageName ? <Text style={{ fontSize: 17, fontWeight: "600", color: colors.text }}>{element.stageName}</Text> : null}
+              {shown.stageName ? <Text style={{ fontSize: 17, fontWeight: "600", color: colors.text }}>{shown.stageName}</Text> : null}
               {stage != null ? <StageBar stage={stage} total={STAGE_COUNT} /> : null}
             </View>
           ) : null}
-          <Text style={[styles.note, { marginTop: 10 }]}>This phone records evidence. Approvals are made on the website.</Text>
+          {live?.complete && live.complete.blockers.length > 0 ? (
+            <Text style={{ fontSize: 15, color: colors.amber, marginTop: 10 }}>{live.complete.blockers[0]}</Text>
+          ) : null}
+          {live ? (
+            <View style={{ flexDirection: "row", gap: 8, marginTop: 14, flexWrap: "wrap" }}>
+              <Chip icon="chatbubble-outline" label="Comment" onPress={() => act("comment")} />
+              <Chip icon="help-circle-outline" label="Ask a question" onPress={() => act("question")} />
+              <Chip icon="hand-left-outline" label="Full-Stop" onPress={() => act("hold")} danger />
+            </View>
+          ) : (
+            <Text style={[styles.note, { marginTop: 10 }]}>Stage actions need signal. Capturing works offline.</Text>
+          )}
 
           <View style={{ marginTop: 8 }}>
             <Row
@@ -166,28 +200,56 @@ export default function ElementScreen() {
                 </View>
               ))}
             </Row>
-            <Row title="History" summary={latest ? formatDate(latest.createdAt) : "Nothing yet"} open={open === "history"} onPress={() => setOpen(open === "history" ? null : "history")} last>
-              {events.map((e) => (
-                <View key={e.id} style={{ paddingVertical: 8 }}>
-                  <Text style={{ fontSize: 13, color: colors.muted }}>{formatDate(e.createdAt)}</Text>
-                  <Text style={styles.body}>{e.text}</Text>
-                </View>
-              ))}
+            <Row
+              title="History"
+              summary={live?.events[0] ? formatDate(live.events[0].at) : latest ? formatDate(latest.createdAt) : "Nothing yet"}
+              open={open === "history"}
+              onPress={() => setOpen(open === "history" ? null : "history")}
+              last
+            >
+              {live
+                ? live.events.map((v) => (
+                    <View key={v.id} style={{ paddingVertical: 8 }}>
+                      <Text style={{ fontSize: 13, color: colors.muted }}>
+                        {formatDate(v.at)} · {v.by ? `${v.by} (${v.role})` : v.role} · {v.kind}
+                      </Text>
+                      <Text style={styles.body}>{v.text}</Text>
+                    </View>
+                  ))
+                : events.map((e) => (
+                    <View key={e.id} style={{ paddingVertical: 8 }}>
+                      <Text style={{ fontSize: 13, color: colors.muted }}>{formatDate(e.createdAt)} · on this phone</Text>
+                      <Text style={styles.body}>{e.text}</Text>
+                    </View>
+                  ))}
             </Row>
           </View>
         </View>
       </ScrollView>
 
       <View style={{ position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: 20, paddingTop: 14, paddingBottom: 14 + insets.bottom, backgroundColor: "#fff", borderTopWidth: 1, borderTopColor: colors.border }}>
-        <Pressable
-          accessibilityRole="button"
-          onPress={capture}
-          disabled={busy}
-          style={({ pressed }) => ({ height: 52, borderRadius: 12, backgroundColor: colors.blue, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, opacity: pressed || busy ? 0.7 : 1 })}
-        >
-          <Ionicons name="camera" size={20} color="#fff" />
-          <Text style={{ color: "#fff", fontSize: 17, fontWeight: "600" }}>{busy ? "Scanning…" : "Capture"}</Text>
-        </Pressable>
+        <View style={{ flexDirection: "row", gap: 12 }}>
+          {main.icon !== "camera" ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Capture"
+              onPress={capture}
+              disabled={busy}
+              style={({ pressed }) => ({ width: 52, height: 52, borderRadius: 12, borderWidth: 1, borderColor: colors.text, alignItems: "center", justifyContent: "center", opacity: pressed || busy ? 0.7 : 1 })}
+            >
+              <Ionicons name="camera-outline" size={24} color={colors.text} />
+            </Pressable>
+          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            onPress={main.onPress}
+            disabled={busy}
+            style={({ pressed }) => ({ flex: 1, height: 52, borderRadius: 12, backgroundColor: colors.blue, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, opacity: pressed || busy ? 0.7 : 1 })}
+          >
+            <Ionicons name={main.icon} size={20} color="#fff" />
+            <Text style={{ color: "#fff", fontSize: 17, fontWeight: "600" }}>{busy ? "Scanning…" : main.label}</Text>
+          </Pressable>
+        </View>
       </View>
     </View>
   );
@@ -213,5 +275,19 @@ function Row({ title, summary, open, onPress, children, last }: { title: string;
       </Pressable>
       {open ? <View style={{ paddingBottom: 8 }}>{children}</View> : null}
     </View>
+  );
+}
+
+function Chip({ icon, label, onPress, danger }: { icon: "chatbubble-outline" | "help-circle-outline" | "hand-left-outline"; label: string; onPress: () => void; danger?: boolean }) {
+  const color = danger ? colors.red : colors.text;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 6, minHeight: 40, paddingHorizontal: 14, borderRadius: 20, borderWidth: 1, borderColor: danger ? colors.red : colors.border, opacity: pressed ? 0.7 : 1 })}
+    >
+      <Ionicons name={icon} size={16} color={color} />
+      <Text style={{ fontSize: 15, fontWeight: "500", color }}>{label}</Text>
+    </Pressable>
   );
 }

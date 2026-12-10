@@ -27,7 +27,7 @@ The phone records evidence only. It has no approve or release buttons. Consultan
 ## Screens
 
 - **Elements**: a photo card per element (the latest photo taken on this phone), its status from the website on the photo, search, and filters All / Your turn / On hold. Sync runs by itself; one line shows its state.
-- **Element page**: swipeable photos, a status card with the stage, Scans / Defects / History behind a tap, and one **Capture** button. The phone records evidence; approvals are made on the website.
+- **Element page**: swipeable photos, a status card with the stage, Scans / Defects / History behind a tap, and one main button that fits the person and the stage: **Complete and continue** (contractor), **Review** (consultant: approve, hold, accept or raise an issue on evidence) or **Capture**. Comment, Ask a question and Full-Stop are one tap away. Stage actions use the website's own rules and need signal; capturing works offline.
 
 ## Accuracy
 

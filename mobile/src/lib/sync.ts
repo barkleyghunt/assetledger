@@ -1,6 +1,6 @@
 import { Directory, File, UploadType } from "expo-file-system";
 import * as SecureStore from "expo-secure-store";
-import type { ServerElement } from "./types";
+import type { ServerElement, WorkflowDetail, WorkflowOp } from "./types";
 import { errorMessage } from "./errors";
 import {
   isScanSynced,
@@ -97,6 +97,36 @@ export async function signOutPhone() {
     await fetch(`${s.serverUrl}/api/device/logout`, { method: "POST", headers: { Authorization: `Bearer ${s.token}` } }).catch(() => undefined);
   }
   await Promise.all([SecureStore.deleteItemAsync(SERVER_KEY), SecureStore.deleteItemAsync(TOKEN_KEY)]);
+}
+
+// The shared workflow for one element, as the signed-in person sees it. Needs signal.
+export async function getWorkflow(elementId: string): Promise<{ seq: number; me: { name: string; role: string }; element: WorkflowDetail }> {
+  const s = await loadSettings();
+  if (!s) throw new SignedOutError("Sign in under Settings first.");
+  return api(s, `/api/device/workflow?element=${encodeURIComponent(elementId)}`);
+}
+
+export class ConflictError extends Error {
+  constructor(message: string, readonly latest: { seq: number; element: WorkflowDetail } | null) {
+    super(message);
+  }
+}
+
+// One stage action, saved with the same rules as the website. seq is the last change this
+// phone has seen; if someone else saved first, ConflictError carries the latest version.
+export async function sendWorkflow(seq: number, elementId: string, op: WorkflowOp): Promise<{ seq: number; element: WorkflowDetail }> {
+  const s = await loadSettings();
+  if (!s) throw new SignedOutError("Sign in under Settings first.");
+  const res = await request(`${s.serverUrl}/api/device/workflow`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${s.token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ seq, element: elementId, op }),
+  });
+  const data = (await res.json().catch(() => ({}))) as { seq?: number; element?: WorkflowDetail };
+  if (res.status === 409) throw new ConflictError(errorMessage(data, 409), data.element && typeof data.seq === "number" ? { seq: data.seq, element: data.element } : null);
+  if (res.status === 401 && !("protection" in data)) throw new SignedOutError("This phone was signed out. Sign in again under Settings.");
+  if (!res.ok || !data.element || typeof data.seq !== "number") throw new Error(errorMessage(data, res.status));
+  return { seq: data.seq, element: data.element };
 }
 
 export async function testConnection(s: Settings): Promise<{ role: string; device: string }> {

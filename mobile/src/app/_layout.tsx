@@ -28,6 +28,7 @@ export default function RootLayout() {
         <Stack.Screen name="settings" options={{ title: "Settings" }} />
         <Stack.Screen name="pair-scan" options={{ title: "Scan QR code" }} />
         <Stack.Screen name="pair" options={{ title: "Connect phone", presentation: "modal" }} />
+        <Stack.Screen name="act/[id]" options={{ title: "", presentation: "modal" }} />
       </Stack>
     </>
   );
