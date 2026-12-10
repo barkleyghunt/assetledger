@@ -38,6 +38,8 @@ export async function saveSettings(s: Settings) {
 
 // No connection at all (no signal, airplane mode, server unreachable), as opposed to the server saying no.
 export class OfflineError extends Error {}
+// The server no longer accepts this phone's token (signed out elsewhere or disconnected on the website).
+export class SignedOutError extends Error {}
 
 async function request(url: string, init: RequestInit): Promise<Response> {
   try {
@@ -54,6 +56,7 @@ async function api<T>(s: Settings, path: string, init?: { method?: string; body?
     body: init?.body === undefined ? undefined : JSON.stringify(init.body),
   });
   const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && !("protection" in (data as object))) throw new SignedOutError("This phone was signed out. Sign in again under Settings.");
   if (!res.ok) throw new Error(errorMessage(data, res.status));
   return data as T;
 }
@@ -86,7 +89,13 @@ export async function signInPhone(p: { server: string; email: string; password: 
   return { role: data.role ?? "" };
 }
 
+// Stops this phone's token working on the server too, when there's signal; it is forgotten
+// on the phone either way. Records not yet sent stay on the phone.
 export async function signOutPhone() {
+  const s = await loadSettings();
+  if (s) {
+    await fetch(`${s.serverUrl}/api/device/logout`, { method: "POST", headers: { Authorization: `Bearer ${s.token}` } }).catch(() => undefined);
+  }
   await Promise.all([SecureStore.deleteItemAsync(SERVER_KEY), SecureStore.deleteItemAsync(TOKEN_KEY)]);
 }
 
@@ -95,6 +104,8 @@ export async function testConnection(s: Settings): Promise<{ role: string; devic
 }
 
 async function uploadFile(s: Settings, file: File, request: Record<string, unknown>, contentType: string) {
+  // A file missing on the phone is a problem with that record only, not a lost connection.
+  if (!file.exists) throw new Error(`File ${file.name} is missing on this phone.`);
   const { url } = await api<{ url: string }>(s, "/api/device/uploads", { method: "POST", body: request });
   let result;
   try {
@@ -130,7 +141,7 @@ export type SyncReport = { scans: number; defects: number; errors: string[]; off
 
 export async function syncAll(onProgress?: (message: string) => void): Promise<SyncReport> {
   const s = await loadSettings();
-  if (!s) throw new Error("Add the server address and device token in Settings first.");
+  if (!s) throw new SignedOutError("Sign in under Settings first.");
   const report: SyncReport = { scans: 0, defects: 0, errors: [], offline: false };
 
   for (const scan of unsyncedScans()) {
@@ -172,6 +183,7 @@ export async function syncAll(onProgress?: (message: string) => void): Promise<S
       markScanSynced(scan.id);
       report.scans++;
     } catch (e) {
+      if (e instanceof SignedOutError) throw e;
       if (e instanceof OfflineError) {
         report.offline = true;
         return report;
@@ -211,6 +223,7 @@ export async function syncAll(onProgress?: (message: string) => void): Promise<S
       markDefectSynced(d.id);
       report.defects++;
     } catch (e) {
+      if (e instanceof SignedOutError) throw e;
       if (e instanceof OfflineError) {
         report.offline = true;
         return report;

@@ -1,7 +1,7 @@
 import { AppState, type AppStateStatus } from "react-native";
 import { useSyncExternalStore } from "react";
 import { onLocalChange, pendingCount } from "./db";
-import { loadSettings, refreshElements, syncAll } from "./sync";
+import { loadSettings, refreshElements, SignedOutError, signOutPhone, syncAll } from "./sync";
 
 // Sends records without anyone pressing a button:
 // - a moment after a scan, measurement, scale check or defect is saved
@@ -71,6 +71,13 @@ async function run() {
     set({ kind: "waiting", pending: left, reason: report.offline ? "offline" : "problem", problems: report.errors, retryAt: Date.now() + delay });
     schedule(delay);
   } catch (e) {
+    if (e instanceof SignedOutError) {
+      // Retrying can't help: the phone needs to sign in again. Its records stay saved.
+      await signOutPhone();
+      failures = 0;
+      set({ kind: "not-connected", pending: pendingCount() });
+      return;
+    }
     const delay = retryDelays[Math.min(failures, retryDelays.length - 1)];
     failures++;
     set({ kind: "waiting", pending: pendingCount(), reason: "problem", problems: [e instanceof Error ? e.message : String(e)], retryAt: Date.now() + delay });

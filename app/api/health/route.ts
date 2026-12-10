@@ -2,7 +2,7 @@ import { connection } from "next/server";
 import { getSql } from "@/lib/db";
 import { logDbError } from "@/lib/db-error";
 
-const requiredTables = ["audit_events", "user_roles", "workflow_ops", "device_tokens", "device_pairings", "scans", "defects"];
+const requiredTables = ["audit_events", "user_roles", "workflow_ops", "device_tokens", "device_pairings", "device_login_failures", "scans", "defects"];
 
 // Checks that the app can reach the database and that the migration has been run.
 // Returns no connection details.

@@ -52,6 +52,16 @@ CREATE TABLE IF NOT EXISTS device_pairings (
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Failed phone sign-ins, by a hash of the email, so repeated wrong passwords are slowed
+-- down here before they reach Neon Auth (which sees every attempt from the server's own
+-- address and could otherwise block the website's sign-in too). Old rows are cleared as
+-- new ones are added.
+CREATE TABLE IF NOT EXISTS device_login_failures (
+  email_hash  TEXT        NOT NULL,
+  at          TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS device_login_failures_idx ON device_login_failures (email_hash, at);
+
 -- Scans uploaded from the phone. Files live in Cloudflare R2 under file_prefix.
 CREATE TABLE IF NOT EXISTS scans (
   id            TEXT PRIMARY KEY,

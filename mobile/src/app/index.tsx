@@ -3,19 +3,17 @@ import { useCallback, useState } from "react";
 import { Alert, FlatList, Pressable, Text, View } from "react-native";
 import { LidarScanner } from "../../modules/lidar-scanner";
 import { Button, Card, formatDate, StatusPill, styles } from "../components/ui";
-import { lastElementRefresh, listElements, pendingCount } from "../lib/db";
+import { lastElementRefresh, listElements } from "../lib/db";
 import { refreshElements } from "../lib/sync";
 import { describeSync, onSyncFinished, requestSync, useSyncState } from "../lib/auto-sync";
 
 export default function ElementsScreen() {
   const [elements, setElements] = useState(() => listElements());
-  const [, setPending] = useState(() => pendingCount());
   const sync = useSyncState();
   const [refreshedAt, setRefreshedAt] = useState(() => lastElementRefresh());
   const [offline, setOffline] = useState(false);
   const reload = useCallback(() => {
     setElements(listElements());
-    setPending(pendingCount());
     setRefreshedAt(lastElementRefresh());
   }, []);
   // Show what is stored at once, then update the list and statuses from the web app.

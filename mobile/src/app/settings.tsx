@@ -46,6 +46,7 @@ export default function SettingsScreen() {
         onPress: async () => {
           await signOutPhone();
           setConnected(null);
+          requestSync();
         },
       },
     ]);
