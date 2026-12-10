@@ -40,19 +40,22 @@ export function phoneDetail(model: Model, e: Element, role: Role): PhoneElementD
   if (role === "Contractor") {
     const blockers: string[] = [];
     if (done) blockers.push("This element's journey is complete.");
-    if (e.question) blockers.push(`Answer the open question from the ${e.questionBy === "Consultant" ? "consultant" : "contractor"} first.`);
-    if (e.contractorHold) blockers.push("Resolve the contractor Full-Stop on the website first.");
-    if (e.submitted && e.contractorPassed && !canContinue(e) && !e.question && !e.contractorHold) blockers.push("Waiting for consultant approval or hold release.");
-    const label = canContinue(e)
-      ? e.stage === last ? "Complete storage record" : "Complete and continue"
-      : e.gate.rule === "Hold point" || e.consultantHold ? "Submit for consultant release" : e.stage === last ? "Complete storage record" : "Complete and continue";
-    const needsLocation = e.stage < last && (!needsConsultant(e) || e.gate.rule === "Consultant review" || canContinue(e));
+    // The question or Full-Stop is cleared by its owner's review action on the website.
+    // From the phone you can reply with a comment.
+    if (e.question) blockers.push(e.questionBy === "Consultant" ? "The consultant asked a question. Reply with a comment; the consultant clears it." : "A contractor question is open. Clear it with the review actions on the website.");
+    if (e.contractorHold) blockers.push("A contractor Full-Stop is open. Clear it with the review actions on the website.");
+    if (!done && e.submitted && e.contractorPassed && !e.question && !e.contractorHold && (!canContinue(e) || e.stage === last)) blockers.push("Waiting for consultant approval or hold release.");
+    // Whether completing moves straight on to the next stage (then it needs the next location).
+    const willAdvance = !e.contractorHold && !e.consultantHold && !e.question && (e.gate.rule !== "Hold point" || e.consultantPassed);
+    const label = e.stage === last ? "Complete storage record" : willAdvance ? "Complete and continue" : "Submit for consultant release";
+    const needsLocation = e.stage < last && willAdvance;
     complete = { label, needsLocation, blockers };
   }
   let approve: PhoneElementDetail["approve"] = null;
   if (role === "Consultant") {
     const blockers: string[] = [];
-    if (!e.contractorPassed || e.contractorHold) blockers.push("The contractor's internal check must pass first.");
+    if (!e.submitted || !e.evidence.trim()) blockers.push("The contractor hasn't submitted evidence yet.");
+    else if (!e.contractorPassed || e.contractorHold) blockers.push("The contractor's internal check must pass first.");
     else if (!needsConsultant(e)) blockers.push("This stage doesn't need consultant approval.");
     else if (e.consultantPassed && !e.consultantHold && !e.question) blockers.push("Already approved.");
     approve = { blockers };

@@ -14,7 +14,7 @@ export async function deviceUserRole(request: Request): Promise<{ userId: string
   if (!match) return null;
   const rows = (await getSql()`
     SELECT t.user_id AS "userId", r.role, t.label AS device,
-           COALESCE(NULLIF(t.user_name, ''), r.role || ' (' || t.label || ')') AS name
+           COALESCE(t.user_name, '') AS name
     FROM device_tokens t JOIN user_roles r ON r.user_id = t.user_id
     WHERE t.token_hash = ${hashToken(match[1])} AND t.revoked_at IS NULL`) as { userId: string; role: Role; device: string; name: string }[];
   return rows[0] ?? null;

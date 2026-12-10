@@ -23,13 +23,14 @@ export default function ElementScreen() {
   // The shared workflow for this element: current status, what you can do, full history.
   // Without signal the page still works from what's stored on the phone.
   const [flow, setFlow] = useState<{ role: string; element: WorkflowDetail } | null>(null);
+  // version changes each time this page comes back into view (e.g. after an action), so this refetches then.
   useEffect(() => {
-    let live = true;
+    let active = true;
     getWorkflow(id)
-      .then((r) => live && setFlow({ role: r.me.role, element: r.element }))
+      .then((r) => active && setFlow({ role: r.me.role, element: r.element }))
       .catch(() => undefined);
     return () => {
-      live = false;
+      active = false;
     };
   }, [id, version]);
   const insets = useSafeAreaInsets();

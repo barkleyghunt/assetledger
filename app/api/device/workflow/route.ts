@@ -60,7 +60,13 @@ export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as { seq?: unknown; element?: unknown; op?: unknown } | null;
   if (!body) return Response.json({ error: "Body must be JSON." }, { status: 400 });
   const id = typeof body.element === "string" ? body.element : "";
+  // The history is permanent, so every action needs the person's real name.
+  if (!who.name) return Response.json({ error: "This phone was connected before names were recorded. Sign out of this phone and sign in again, then try again." }, { status: 403 });
+  // A stage action must be about the element the phone is showing.
+  const op = body.op as { op?: unknown; id?: unknown } | null;
+  if (op && op.op === "transition" && op.id !== id) return Response.json({ error: "The action doesn't match this element." }, { status: 400 });
   const saved = await saveOp({ userId: who.userId, name: who.name, role: who.role }, body.op, body.seq, phoneAllows);
+  // element can be null if a review decision named another element; the change is still saved.
   if (saved.ok) return Response.json({ seq: saved.seq, element: detailFor(saved.model, id, who) });
   const latest = saved.latest ? { seq: saved.latest.seq, element: detailFor(saved.latest.model, id, who) } : {};
   return Response.json({ error: saved.error, ...latest }, { status: saved.status });

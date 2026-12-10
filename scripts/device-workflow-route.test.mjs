@@ -74,3 +74,80 @@ test('a conflict answers with the latest version of the element', async () => {
   assert.equal(body.seq, 9);
   assert.equal(body.element.id, 'GY-192');
 });
+
+// The route with the real save rules and an in-memory history, so the whole path is checked.
+function realHandler(role, name = 'Pat Mason') {
+  let state = { model: model.createModel(), seq: 7 };
+  const saves = [];
+  const h = handler({
+    device: async () => ({ userId: 'u1', role, device: 'iPhone', name }),
+    saved: (who, opInput, seq, allow) => {
+      const op = ops.parseOp(opInput);
+      const refused = allow(op);
+      if (refused) return { ok: false, status: 422, error: refused };
+      if (seq !== state.seq) return { ok: false, status: 409, error: 'stale', latest: state };
+      try {
+        state = { model: ops.applyOp(state.model, op, { role: who.role, by: who.name, at: '2026-12-10T10:00:00Z' }), seq: state.seq + 1 };
+      } catch (error) {
+        return { ok: false, status: 422, error: error.message };
+      }
+      saves.push({ who, op });
+      return { ok: true, ...state };
+    },
+  });
+  return { ...h, saves, state: () => state };
+}
+const transitionOp = (type, id, extra = {}) => ({ op: 'transition', type, id, text: 'On site.', ...extra });
+
+test('a consultant can release a hold point from the phone', async () => {
+  const r = realHandler('Consultant', 'Dana Reviewer');
+  const before = model.createModel().elements.find((e) => e.id === 'GY-192');
+  assert.equal(status.phoneDetail(model.createModel(), before, 'Consultant').approve.blockers.length, 0);
+  const res = await r.POST(post({ seq: 7, element: 'GY-192', op: transitionOp('pass', 'GY-192') }));
+  assert.equal(res.status, 200);
+  assert.equal(r.saves[0].who.role, 'Consultant');
+  assert.equal(r.state().model.elements.find((e) => e.id === 'GY-192').consultantPassed, true);
+});
+
+test('a contractor cannot release a consultant hold from the phone', async () => {
+  const r = realHandler('Contractor');
+  const res = await r.POST(post({ seq: 7, element: 'GY-192', op: transitionOp('pass', 'GY-192') }));
+  assert.equal(res.status, 422);
+  assert.equal(r.saves.length, 0);
+});
+
+test('Full-Stop, comment, question and marking read go through from the phone', async () => {
+  const r = realHandler('Contractor');
+  for (const op of [transitionOp('comment', 'GY-192'), transitionOp('question', 'GY-192'), transitionOp('hold', 'GY-192')]) {
+    const res = await r.POST(post({ seq: r.state().seq, element: 'GY-192', op }));
+    assert.equal(res.status, 200, op.type);
+  }
+  const res = await r.POST(post({ seq: r.state().seq, element: 'GY-192', op: { op: 'markRead', ids: [6] } }));
+  assert.equal(res.status, 200);
+  assert.equal(r.saves.length, 4);
+});
+
+test('evidence, submit, advance and hold-point changes stay on the website', async () => {
+  const r = realHandler('Consultant', 'Dana Reviewer');
+  for (const type of ['evidence', 'submit', 'advance', 'require-review']) {
+    const res = await r.POST(post({ seq: 7, element: 'GY-192', op: transitionOp(type, 'GY-192', { location: 'Bay 2' }) }));
+    assert.equal(res.status, 422, type);
+    assert.match((await res.json()).error, /website/);
+  }
+  assert.equal(r.saves.length, 0);
+});
+
+test('a phone with no recorded name must sign in again before acting', async () => {
+  const r = realHandler('Contractor', '');
+  const res = await r.POST(post({ seq: 7, element: 'GY-192', op: transitionOp('comment', 'GY-192') }));
+  assert.equal(res.status, 403);
+  assert.match((await res.json()).error, /sign in again/i);
+  assert.equal(r.calls.length, 0);
+});
+
+test('an action for a different element than the one shown is refused before saving', async () => {
+  const r = realHandler('Contractor');
+  const res = await r.POST(post({ seq: 7, element: 'GY-192', op: transitionOp('comment', 'JW-582') }));
+  assert.equal(res.status, 400);
+  assert.equal(r.calls.length, 0);
+});

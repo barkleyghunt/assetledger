@@ -114,7 +114,7 @@ export class ConflictError extends Error {
 
 // One stage action, saved with the same rules as the website. seq is the last change this
 // phone has seen; if someone else saved first, ConflictError carries the latest version.
-export async function sendWorkflow(seq: number, elementId: string, op: WorkflowOp): Promise<{ seq: number; element: WorkflowDetail }> {
+export async function sendWorkflow(seq: number, elementId: string, op: WorkflowOp): Promise<{ seq: number }> {
   const s = await loadSettings();
   if (!s) throw new SignedOutError("Sign in under Settings first.");
   const res = await request(`${s.serverUrl}/api/device/workflow`, {
@@ -125,8 +125,9 @@ export async function sendWorkflow(seq: number, elementId: string, op: WorkflowO
   const data = (await res.json().catch(() => ({}))) as { seq?: number; element?: WorkflowDetail };
   if (res.status === 409) throw new ConflictError(errorMessage(data, 409), data.element && typeof data.seq === "number" ? { seq: data.seq, element: data.element } : null);
   if (res.status === 401 && !("protection" in data)) throw new SignedOutError("This phone was signed out. Sign in again under Settings.");
-  if (!res.ok || !data.element || typeof data.seq !== "number") throw new Error(errorMessage(data, res.status));
-  return { seq: data.seq, element: data.element };
+  // Saved once the server says so; the page reloads the element itself.
+  if (!res.ok || typeof data.seq !== "number") throw new Error(errorMessage(data, res.status));
+  return { seq: data.seq };
 }
 
 export async function testConnection(s: Settings): Promise<{ role: string; device: string }> {

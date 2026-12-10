@@ -35,8 +35,7 @@ export default function ActScreen() {
     if (!state) return;
     setBusy(true);
     try {
-      const r = await sendWorkflow(state.seq, id, op);
-      setState(r);
+      await sendWorkflow(state.seq, id, op);
       Alert.alert(done);
       router.back();
     } catch (e) {
