@@ -1,5 +1,5 @@
 import { router, Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { ActionSheetIOS, Alert, Platform, Pressable, ScrollView, Text, useWindowDimensions, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LidarScanner } from "../../../modules/lidar-scanner";
@@ -21,13 +21,16 @@ export default function ElementScreen() {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
 
-  const element = getElement(id);
-  if (!element) return <Text style={[styles.body, { padding: 20 }]}>Element not found.</Text>;
-  void version;
-  const scans = listScans(element.id);
-  const defects = listDefects(element.id);
-  const events = listEvents(element.id);
-  const photos = elementPhotos(element.id);
+  // Read once per visit or change, not on every swipe or row tap.
+  const data = useMemo(() => {
+    void version;
+    const element = getElement(id);
+    if (!element) return null;
+    return { element, scans: listScans(id), defects: listDefects(id), events: listEvents(id), photos: elementPhotos(id) };
+  }, [id, version]);
+  if (!data) return <Text style={[styles.body, { padding: 20 }]}>Element not found.</Text>;
+  const { element, scans, defects, events, photos } = data;
+  const stage = element.stage == null ? null : Math.min(Math.max(element.stage, 0), STAGE_COUNT - 1);
 
   const lidar = LidarScanner.isLidarAvailable();
   const room = LidarScanner.isRoomPlanAvailable();
@@ -65,11 +68,11 @@ export default function ElementScreen() {
     ];
     if (Platform.OS === "ios") {
       ActionSheetIOS.showActionSheetWithOptions(
-        { title: `Capture for ${element.id}`, options: [...options.map((o) => o.label), "Cancel"], cancelButtonIndex: options.length },
+        { title: `Capture for ${element.id}`, message: lidar ? undefined : "No LiDAR on this phone. Put a tape or scale bar in shot for photo sets.", options: [...options.map((o) => o.label), "Cancel"], cancelButtonIndex: options.length },
         (i) => options[i]?.run(),
       );
     } else {
-      Alert.alert(`Capture for ${element.id}`, undefined, [...options.map((o) => ({ text: o.label, onPress: o.run })), { text: "Cancel", style: "cancel" as const }]);
+      Alert.alert(`Capture for ${element.id}`, lidar ? undefined : "No LiDAR on this phone. Put a tape or scale bar in shot for photo sets.", [...options.map((o) => ({ text: o.label, onPress: o.run })), { text: "Cancel", style: "cancel" as const }]);
     }
   };
 
@@ -78,7 +81,7 @@ export default function ElementScreen() {
 
   return (
     <View style={styles.screen}>
-      <Stack.Screen options={{ title: "", headerTransparent: true, headerTintColor: colors.text }} />
+      <Stack.Screen options={{ title: element.id }} />
       <ScrollView contentContainerStyle={{ paddingBottom: 120 + insets.bottom }}>
         {photos.length ? (
           <View>
@@ -97,7 +100,7 @@ export default function ElementScreen() {
             </ScrollView>
             {photos.length > 1 ? (
               <View style={{ position: "absolute", right: 16, bottom: 14, backgroundColor: "rgba(28,28,30,0.75)", borderRadius: 12, paddingHorizontal: 10, paddingVertical: 5 }}>
-                <Text style={{ color: "#fff", fontSize: 12, fontWeight: "600" }}>
+                <Text style={{ color: "#fff", fontSize: 13, fontWeight: "600" }}>
                   {photoIndex + 1} / {photos.length}
                 </Text>
               </View>
@@ -115,12 +118,13 @@ export default function ElementScreen() {
             <View style={{ marginTop: 18, padding: 16, borderRadius: 16, borderWidth: 1, borderColor: colors.border, gap: 10 }}>
               <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center" }}>
                 <StatusBadge light={element.light} label={element.status} />
-                {element.stage != null ? <Text style={{ fontSize: 14, color: colors.muted }}>Stage {element.stage + 1} of {STAGE_COUNT}</Text> : null}
+                {stage != null ? <Text style={{ fontSize: 14, color: colors.muted }}>Stage {stage + 1} of {STAGE_COUNT}</Text> : null}
               </View>
               {element.stageName ? <Text style={{ fontSize: 17, fontWeight: "600", color: colors.text }}>{element.stageName}</Text> : null}
-              {element.stage != null ? <StageBar stage={element.stage} total={STAGE_COUNT} /> : null}
+              {stage != null ? <StageBar stage={stage} total={STAGE_COUNT} /> : null}
             </View>
           ) : null}
+          <Text style={[styles.note, { marginTop: 10 }]}>This phone records evidence. Approvals are made on the website.</Text>
 
           <View style={{ marginTop: 8 }}>
             <Row

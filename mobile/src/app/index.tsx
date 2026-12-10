@@ -42,11 +42,12 @@ export default function ElementsScreen() {
 
   const covers = useMemo(() => new Map(elements.map((e) => [e.id, elementPhotos(e.id, 1)[0] ?? null])), [elements]);
   const turnCount = elements.filter((e) => e.yourTurn).length;
-  const holdCount = elements.filter((e) => e.light === "red").length;
+  const onHold = (e: { status: string | null }) => !!e.status?.startsWith("On hold");
+  const holdCount = elements.filter(onHold).length;
   const q = query.trim().toLowerCase();
   const shown = elements.filter(
     (e) =>
-      (filter === "all" || (filter === "turn" ? e.yourTurn : e.light === "red")) &&
+      (filter === "all" || (filter === "turn" ? e.yourTurn : onHold(e))) &&
       (!q || `${e.id} ${e.name} ${e.location}`.toLowerCase().includes(q)),
   );
 
@@ -98,7 +99,7 @@ export default function ElementsScreen() {
                 value={query}
                 onChangeText={setQuery}
                 placeholder="Search by name, ID or location"
-                placeholderTextColor="#8a8a90"
+                placeholderTextColor="#6e6e73"
                 accessibilityLabel="Search elements"
                 autoCorrect={false}
                 clearButtonMode="while-editing"
