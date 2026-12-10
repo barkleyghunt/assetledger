@@ -70,7 +70,7 @@ CREATE INDEX IF NOT EXISTS events_element_idx ON events (element_id, created_at)
 
 // Columns added after the first release: status from the web app's workflow.
 const elementColumns = db.getAllSync<{ name: string }>("PRAGMA table_info(elements)").map((c) => c.name);
-for (const [name, type] of [["stage_name", "TEXT"], ["light", "TEXT"], ["status", "TEXT"], ["your_turn", "INTEGER NOT NULL DEFAULT 0"], ["refreshed_at", "TEXT"]] as const) {
+for (const [name, type] of [["stage", "INTEGER"], ["stage_name", "TEXT"], ["light", "TEXT"], ["status", "TEXT"], ["your_turn", "INTEGER NOT NULL DEFAULT 0"], ["refreshed_at", "TEXT"]] as const) {
   if (!elementColumns.includes(name)) db.execSync(`ALTER TABLE elements ADD COLUMN ${name} ${type}`);
 }
 
@@ -110,11 +110,11 @@ export function listEvents(elementId: string): FieldEvent[] {
 
 type ElementRow = {
   id: string; name: string; location: string; material: string; created_at: string;
-  stage_name: string | null; light: Element["light"]; status: string | null; your_turn: number;
+  stage: number | null; stage_name: string | null; light: Element["light"]; status: string | null; your_turn: number;
 };
 const toElement = (r: ElementRow): Element => ({
   id: r.id, name: r.name, location: r.location, material: r.material, createdAt: r.created_at,
-  stageName: r.stage_name, light: r.light, status: r.status, yourTurn: r.your_turn === 1,
+  stage: r.stage, stageName: r.stage_name, light: r.light, status: r.status, yourTurn: r.your_turn === 1,
 });
 
 // Saves the web app's element list. Elements only on this phone are kept as they are.
@@ -123,12 +123,12 @@ export function saveServerElements(list: ServerElement[]) {
   db.withTransactionSync(() => {
     for (const e of list) {
       db.runSync(
-        `INSERT INTO elements (id, name, location, material, created_at, stage_name, light, status, your_turn, refreshed_at)
-         VALUES (?, ?, ?, '', ?, ?, ?, ?, ?, ?)
+        `INSERT INTO elements (id, name, location, material, created_at, stage, stage_name, light, status, your_turn, refreshed_at)
+         VALUES (?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (id) DO UPDATE SET name = excluded.name, location = excluded.location,
-           stage_name = excluded.stage_name, light = excluded.light, status = excluded.status,
+           stage = excluded.stage, stage_name = excluded.stage_name, light = excluded.light, status = excluded.status,
            your_turn = excluded.your_turn, refreshed_at = excluded.refreshed_at`,
-        e.id, e.name, e.location, at, e.stageName, e.light, e.status, e.yourTurn ? 1 : 0, at,
+        e.id, e.name, e.location, at, e.stage, e.stageName, e.light, e.status, e.yourTurn ? 1 : 0, at,
       );
     }
   });

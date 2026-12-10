@@ -1,18 +1,21 @@
+import Ionicons from "@expo/vector-icons/Ionicons";
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
+import { Image, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from "react-native";
 
-// Matches the web app: navy navigation, blue primary actions, 15–16px text, large touch targets.
+// Clean and photo-first: white ground, one blue for the main action, plain status colours,
+// 15–17px text and touch targets of at least 44px.
 export const colors = {
-  navy: "#14213d",
+  navy: "#1c1c1e", // headings and selected chips (kept under this name for existing screens)
   blue: "#1d4ed8",
-  text: "#111827",
-  muted: "#4b5563",
-  border: "#cbd5e1",
-  bg: "#f1f5f9",
+  text: "#1c1c1e",
+  muted: "#5f5f66",
+  border: "#e4e4e7",
+  bg: "#ffffff",
   card: "#ffffff",
-  red: "#b91c1c",
-  amber: "#b45309",
-  green: "#15803d",
+  stone: "#e3ded3", // photo placeholder
+  red: "#b42318",
+  amber: "#9a4a00",
+  green: "#146c2e",
 };
 
 export function Button({ title, onPress, kind = "primary", disabled }: { title: string; onPress: () => void; kind?: "primary" | "secondary" | "danger"; disabled?: boolean }) {
@@ -121,3 +124,40 @@ export function StatusPill({ light, label }: { light: "red" | "amber" | "green" 
     </View>
   );
 }
+
+const lightColor = (light: "red" | "amber" | "green" | null) => (light === "red" ? colors.red : light === "green" ? colors.green : colors.amber);
+
+// A photo, or a plain stone-coloured block saying there is none yet.
+export function Photo({ uri, height, radius = 0, label = "No photo yet" }: { uri?: string | null; height: number; radius?: number; label?: string }) {
+  if (uri) return <Image source={{ uri }} accessibilityIgnoresInvertColors style={{ width: "100%", height, borderRadius: radius, backgroundColor: colors.stone }} resizeMode="cover" />;
+  return (
+    <View style={{ height, borderRadius: radius, backgroundColor: colors.stone, alignItems: "center", justifyContent: "center", gap: 6 }}>
+      <Ionicons name="camera-outline" size={32} color="#6b6357" accessibilityElementsHidden importantForAccessibility="no" />
+      <Text style={{ color: "#6b6357", fontSize: 14, fontWeight: "500" }}>{label}</Text>
+    </View>
+  );
+}
+
+// The status, sitting on top of a photo: white pill, coloured dot.
+export function StatusBadge({ light, label }: { light: "red" | "amber" | "green" | null; label: string }) {
+  const color = lightColor(light);
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", backgroundColor: "#fff", paddingVertical: 5, paddingHorizontal: 10, borderRadius: 14, shadowColor: "#000", shadowOpacity: 0.12, shadowRadius: 6, shadowOffset: { width: 0, height: 2 } }}>
+      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: color }} />
+      <Text style={{ color, fontSize: 13, fontWeight: "600" }}>{label}</Text>
+    </View>
+  );
+}
+
+// Stages done (dark), the current one (blue) and the rest (grey).
+export function StageBar({ stage, total }: { stage: number; total: number }) {
+  return (
+    <View style={{ flexDirection: "row", gap: 4 }} accessibilityRole="progressbar" accessibilityLabel={`Stage ${stage + 1} of ${total}`}>
+      {Array.from({ length: total }, (_, i) => (
+        <View key={i} style={{ flex: 1, height: 4, borderRadius: 2, backgroundColor: i < stage ? colors.text : i === stage ? colors.blue : colors.border }} />
+      ))}
+    </View>
+  );
+}
+
+export { Ionicons };

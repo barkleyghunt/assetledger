@@ -9,16 +9,17 @@ export default function RootLayout() {
   useEffect(() => startAutoSync(), []);
   return (
     <>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
       <Stack
         screenOptions={{
-          headerStyle: { backgroundColor: colors.navy },
-          headerTintColor: "#fff",
+          headerStyle: { backgroundColor: "#fff" },
+          headerTintColor: colors.text,
           headerTitleStyle: { fontWeight: "700" },
+          headerShadowVisible: false,
           contentStyle: { backgroundColor: colors.bg },
         }}
       >
-        <Stack.Screen name="index" options={{ title: "Asset Ledger · Field" }} />
+        <Stack.Screen name="index" options={{ title: "Elements", headerLargeTitle: true }} />
         <Stack.Screen name="element/new" options={{ title: "Add element", presentation: "modal" }} />
         <Stack.Screen name="element/[id]" options={{ title: "Element" }} />
         <Stack.Screen name="scan/[id]" options={{ title: "Scan" }} />
