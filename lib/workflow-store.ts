@@ -28,15 +28,13 @@ export type Saved =
 // Shared by the website and the phone, so both are held to exactly the same rules.
 // seqSeen is the last change the caller has seen; if someone else saved first, the change
 // is refused (409) with the latest state, so nobody acts on out-of-date information.
-export async function saveOp(who: Member, opInput: unknown, seqSeen: unknown, allow?: (op: Op) => string | null): Promise<Saved> {
+export async function saveOp(who: Member, opInput: unknown, seqSeen: unknown, allow?: (op: Op, model: Model) => string | null): Promise<Saved> {
   let op: Op;
   try {
     op = parseOp(opInput);
   } catch (error) {
     return { ok: false, status: 400, error: (error as Error).message };
   }
-  const refused = allow?.(op);
-  if (refused) return { ok: false, status: 422, error: refused };
   let current: { model: Model; seq: number };
   try {
     current = await loadHistory();
@@ -45,6 +43,8 @@ export async function saveOp(who: Member, opInput: unknown, seqSeen: unknown, al
     logDbError("workflow load", error);
     return { ok: false, status: 503, error: "Database unavailable." };
   }
+  const refused = allow?.(op, current.model);
+  if (refused) return { ok: false, status: 422, error: refused };
   if (seqSeen !== current.seq) {
     return { ok: false, status: 409, error: "Someone else updated the workflow. The latest version is now shown; please check it and try again.", latest: current };
   }

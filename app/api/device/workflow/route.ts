@@ -10,12 +10,15 @@ import type { Model } from "@/app/workflow/workflow-model";
 // the same saveOp as the website, with the role and name from the phone's token, so a phone
 // can never do anything the website wouldn't allow that person.
 
-// Stage actions only. Changing the oversight plan stays on the website.
+// Stage actions on the element shown, nothing else. Changing the oversight plan stays on the website.
 const phoneTransitions = new Set(["complete", "comment", "question", "hold", "pass"]);
-function phoneAllows(op: Op): string | null {
-  if (op.op === "transition" && phoneTransitions.has(op.type)) return null;
-  if (op.op === "decideReview" || op.op === "markRead") return null;
-  return "Do this on the website.";
+function phoneAllows(element: string) {
+  return (op: Op, model: Model): string | null => {
+    if (op.op === "transition") return phoneTransitions.has(op.type) ? (op.id === element ? null : "The action doesn't match this element.") : "Do this on the website.";
+    if (op.op === "decideReview") return model.reviews.some((r) => r.id === op.id && r.element === element) ? null : "That review isn't for this element.";
+    if (op.op === "markRead") return null;
+    return "Do this on the website.";
+  };
 }
 
 function detailFor(model: Model, id: string, who: { role: "Contractor" | "Consultant" }) {
@@ -62,11 +65,7 @@ export async function POST(request: Request) {
   const id = typeof body.element === "string" ? body.element : "";
   // The history is permanent, so every action needs the person's real name.
   if (!who.name) return Response.json({ error: "This phone was connected before names were recorded. Sign out of this phone and sign in again, then try again." }, { status: 403 });
-  // A stage action must be about the element the phone is showing.
-  const op = body.op as { op?: unknown; id?: unknown } | null;
-  if (op && op.op === "transition" && op.id !== id) return Response.json({ error: "The action doesn't match this element." }, { status: 400 });
-  const saved = await saveOp({ userId: who.userId, name: who.name, role: who.role }, body.op, body.seq, phoneAllows);
-  // element can be null if a review decision named another element; the change is still saved.
+  const saved = await saveOp({ userId: who.userId, name: who.name, role: who.role }, body.op, body.seq, phoneAllows(id));
   if (saved.ok) return Response.json({ seq: saved.seq, element: detailFor(saved.model, id, who) });
   const latest = saved.latest ? { seq: saved.latest.seq, element: detailFor(saved.latest.model, id, who) } : {};
   return Response.json({ error: saved.error, ...latest }, { status: saved.status });

@@ -9,7 +9,7 @@ import * as status from '../lib/phone-status.ts';
 
 // Runs the route with a fake token check and a fake store that records what it was asked to save.
 function handler({ device = async () => ({ userId: 'u1', role: 'Contractor', device: 'iPhone', name: 'Pat Mason' }), saved = (who, op, seq, allow) => {
-  const refused = allow(ops.parseOp(op));
+  const refused = allow(ops.parseOp(op), model.createModel());
   return refused ? { ok: false, status: 422, error: refused } : { ok: true, model: model.createModel(), seq: seq + 1 };
 } } = {}) {
   const source = readFileSync(new URL('../app/api/device/workflow/route.ts', import.meta.url), 'utf8');
@@ -83,7 +83,7 @@ function realHandler(role, name = 'Pat Mason') {
     device: async () => ({ userId: 'u1', role, device: 'iPhone', name }),
     saved: (who, opInput, seq, allow) => {
       const op = ops.parseOp(opInput);
-      const refused = allow(op);
+      const refused = allow(op, state.model);
       if (refused) return { ok: false, status: 422, error: refused };
       if (seq !== state.seq) return { ok: false, status: 409, error: 'stale', latest: state };
       try {
@@ -145,9 +145,23 @@ test('a phone with no recorded name must sign in again before acting', async () 
   assert.equal(r.calls.length, 0);
 });
 
-test('an action for a different element than the one shown is refused before saving', async () => {
-  const r = realHandler('Contractor');
+test('an action for a different element than the one shown is refused', async () => {
+  const r = realHandler('Consultant', 'Dana Reviewer');
   const res = await r.POST(post({ seq: 7, element: 'GY-192', op: transitionOp('comment', 'JW-582') }));
-  assert.equal(res.status, 400);
-  assert.equal(r.calls.length, 0);
+  assert.equal(res.status, 422);
+  assert.match((await res.json()).error, /match this element/);
+  assert.equal(r.saves.length, 0);
+});
+
+test('a review decision is only allowed for a review of the element shown', async () => {
+  const withReview = { ...model.createModel(), reviews: [{ evidenceVersion: 1, id: 99, element: 'JW-582', stage: 3, evidence: 'Photos', at: '2026-11-01T13:00:00Z', status: 'Pending' }] };
+  let refusal;
+  const { POST } = handler({
+    device: async () => ({ userId: 'u2', role: 'Consultant', device: 'iPhone', name: 'Dana Reviewer' }),
+    saved: (who, op, seq, allow) => { refusal = allow(ops.parseOp(op), withReview); return refusal ? { ok: false, status: 422, error: refusal } : { ok: true, model: withReview, seq: seq + 1 }; },
+  });
+  const decide = { op: 'decideReview', id: 99, accept: true, reason: 'Fine.' };
+  assert.equal((await POST(post({ seq: 7, element: 'GY-192', op: decide }))).status, 422);
+  assert.match(refusal, /isn't for this element/);
+  assert.equal((await POST(post({ seq: 7, element: 'JW-582', op: decide }))).status, 200);
 });

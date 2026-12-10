@@ -60,7 +60,10 @@ export async function POST(request: Request) {
       return Response.json({ error: "Sign-in is unavailable right now." }, { status: 503 });
     }
     userId = data.user.id;
-    userName = typeof data.user.name === "string" ? data.user.name.trim().slice(0, 120) : "";
+    // Same as the website: the person's name, or their email if no name is set.
+    const named = typeof data.user.name === "string" ? data.user.name.trim() : "";
+    const mail = typeof data.user.email === "string" ? data.user.email.trim() : "";
+    userName = (named || mail).slice(0, 120);
   } catch (error) {
     console.error(`[auth] phone sign-in: ${error instanceof Error ? error.message : String(error)}`);
     return Response.json({ error: "Sign-in is unavailable right now." }, { status: 503 });
