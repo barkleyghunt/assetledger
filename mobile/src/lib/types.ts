@@ -101,3 +101,7 @@ export type WorkflowDetail = ServerElement & {
 export type WorkflowOp =
   | { op: "transition"; type: "complete" | "comment" | "question" | "hold" | "pass"; id: string; text: string; location?: string; confirmed?: boolean }
   | { op: "decideReview"; id: number; accept: boolean; reason: string };
+
+// One notification in the phone's inbox (from /api/device/inbox).
+export type InboxNotice = { id: number; element: string; elementName: string; text: string; at: string; read: boolean };
+export type Inbox = { seq: number; unread: number; notices: InboxNotice[] };
