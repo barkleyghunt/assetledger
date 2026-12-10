@@ -150,8 +150,7 @@ Setup:
 
 1. In Cloudflare, create an R2 bucket (e.g. `assetledger-scans`) and an API token with Object Read & Write on that bucket only.
 2. Add `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and `R2_BUCKET` to `.env.local` (see `.env.example`) and to the hosting environment. Never commit them.
-3. Check R2 with `node --env-file=.env.local scripts/check-r2.mjs` (prints no keys).
-3. Run `node --env-file=.env.local scripts/migrate.mjs` to add the `device_tokens`, `device_pairings`, `device_login_failures`, `scans` and `defects` tables.
+3. Run `node --env-file=.env.local scripts/migrate.mjs` to add the `device_tokens`, `device_pairings`, `device_login_failures`, `scans` and `defects` tables. Check R2 with `node --env-file=.env.local scripts/check-r2.mjs` (prints no keys).
 4. For each phone: open the app's **Settings** and sign in with the same email and password as the website. Or sign in on the live site, open **Workflow › Phones › Connect a phone**, and scan the QR code with the phone's camera (or in the app: Settings › Scan QR code). The phone asks before connecting. Each code works once, for 10 minutes, and only its hash is stored; the phone then gets its own token. The account must already have a `user_roles` row. `scripts/create-device-token.mjs` still works for setting up a phone by hand. QR scanning uses `expo-camera`, a native module: rebuild the phone app once (`npx expo run:ios` in `mobile/`) after updating.
 5. To block a phone, choose **Disconnect** on the Phones page (or set `revoked_at` on its `device_tokens` row).
 
