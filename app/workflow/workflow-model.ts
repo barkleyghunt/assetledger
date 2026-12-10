@@ -13,7 +13,7 @@ export const criteria = ["Confirm the original ID, condition and drawing locatio
 export function needsConsultant(e: Element): boolean { return e.gate.rule === "Consultant review" || e.gate.rule === "Hold point" || e.consultantHold || e.question && e.questionBy === "Consultant"; }
 export function nextReviewer(e: Element): Role { return !e.contractorPassed || e.contractorHold ? "Contractor" : needsConsultant(e) && !e.consultantPassed ? "Consultant" : "Contractor"; }
 export function canContinue(e:Element):boolean { return e.submitted && e.contractorPassed && !e.contractorHold && !e.consultantHold && !e.question && (e.gate.rule !== "Hold point" || e.consultantPassed); }
-function lightFor(e: Element): Light {
+export function lightFor(e: Element): Light {
   if (e.contractorHold || e.consultantHold || e.gate.rule === "Hold point" && e.submitted && e.contractorPassed && !e.consultantPassed) return "red";
   return e.submitted && e.contractorPassed && (!needsConsultant(e) || e.consultantPassed) && !e.question ? "green" : "amber";
 }

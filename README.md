@@ -140,7 +140,7 @@ This is a control for a small invited group. It is not a certified audit or comp
 
 ## Phone app and LiDAR scanning
 
-`mobile/` holds the phone app (Expo, iOS and Android) for site capture: LiDAR surface and room scans on iPhone/iPad Pro, photo sets on other phones, scale checks, tap-to-measure and defect records. It records evidence only. Approvals stay in this web app. See `mobile/README.md` for build steps. The web app's lint and type-check skip `mobile/`.
+`mobile/` holds the phone app (Expo, iOS and Android) for site capture: LiDAR surface and room scans on iPhone/iPad Pro, photo sets on other phones, scale checks, tap-to-measure and defect records. It records evidence and, with signal, stage actions under the same rules as this web app: a contractor completes stages; a consultant approves, holds and decides evidence reviews. A phone acts with the authority of the person who signed it in, so a lost phone should be disconnected straight away on the Phones page. Changing the oversight plan stays in this web app. See `mobile/README.md` for build steps. The web app's lint and type-check skip `mobile/`.
 
 ### Phone sync and file storage (Cloudflare R2)
 
@@ -156,19 +156,22 @@ Setup:
 
 Routes:
 
+**Deploy order:** run `npm run migrate` first, then deploy. The phone routes read the `user_name` columns and fail without them; adding the columns is safe for the version already running.
+
 - `GET`/`POST`/`DELETE /api/phones`: signed-in web users list their own phones, make a one-time connect code (and check or cancel it), or disconnect one of their own phones. Phones are identified by a separate id, never by their token or its hash.
 - `POST /api/device/login`: the phone signs in with the same email and password as the website. Neon Auth checks the password (the request names the app's own address, which must be in Neon's trusted domains); only accounts with a `user_roles` row get a token. The password is never stored by this server or on the phone, which keeps only its own token. Signing in again on the same phone replaces its old token. After 5 wrong passwords for an email in 15 minutes, further tries are refused here, before reaching Neon Auth.
+- `GET`/`POST /api/device/workflow`: one element's workflow as the phone shows it (status, what this person can do and why not, history), and stage actions from the phone: complete, comment, question, Full-Stop, consultant approval and evidence reviews. Every action goes through the same `saveOp` as the website (`lib/workflow-store.ts`), with the role and name from the phone's token; changing the oversight plan stays website-only. Stale changes are refused (409) with the latest version.
 - `POST /api/device/logout`: the phone's own token stops working (used by Sign out on the phone).
 - `POST /api/device/pair`: the phone swaps a one-time code for its own token. Marking the code used and creating the token happen in one statement, so a code can't be used twice.
 - `GET /api/device/elements`: the shared element list for the phone, with each element's stage and one plain status ("Your turn", "On hold · consultant", "Question · your action", "Complete"). Whose turn it is comes from the workflow's own rules. The phone loads it when its list opens and after every sync.
 - `GET /api/device/whoami`, `POST /api/device/uploads`, `POST /api/device/scans`, `POST /api/device/defects`: phone only, `Authorization: Bearer <device token>`. The proxy lets `/api/device/*` through and each route checks the token.
 - `GET /api/scans?elementId=...`: signed-in web users. Returns scans and defects with 15-minute download links, and `filesAvailable`. Before R2 is set up, records still load and file links are `null`. Each workflow element shows these under **From the phone**.
 
-Repeat syncs are safe. A scan's files and capture details are fixed once received; only its scale check, measurements and notes can be updated, and each update is logged. A defect already received is not changed. Phone uploads never record consultant decisions.
+Repeat syncs are safe. A scan's files and capture details are fixed once received; only its scale check, measurements and notes can be updated, and each update is logged. A defect already received is not changed. Uploads never record consultant decisions; those come only through `/api/device/workflow`, under the signed-in person's role.
 
 Not built yet: a 3D model viewer on the web, photo-set processing into 3D models, and checking that uploaded files exist before a scan is recorded.
 
-`npm test` includes checks that storage paths are built only from safe IDs and file names, that phone statuses follow the workflow's turn rules, and that phone connect codes are stored only as hashes, are only accepted while unused and unexpired (checked on the query; there is no database-backed test yet), and reach only your own phones; that phone sign-in checks the password only with Neon Auth, slows down repeated wrong passwords, and stores only token hashes; and that error replies are shown readably on the phone.
+`npm test` includes checks that storage paths are built only from safe IDs and file names, that phone statuses follow the workflow's turn rules, and that phone connect codes are stored only as hashes, are only accepted while unused and unexpired (checked on the query; there is no database-backed test yet), and reach only your own phones; that phone sign-in checks the password only with Neon Auth, slows down repeated wrong passwords, and stores only token hashes; that error replies are shown readably on the phone; and that the phone's stage actions follow the workflow's own rules and are saved as the token's owner.
 
 ## Set or reset an account password
 

@@ -15,10 +15,10 @@ export async function POST(request: Request) {
       WITH used AS (
         UPDATE device_pairings SET used_at = now()
         WHERE code_hash = ${hashToken(code)} AND used_at IS NULL AND expires_at > now()
-        RETURNING user_id, label
+        RETURNING user_id, label, user_name
       )
-      INSERT INTO device_tokens (token_hash, user_id, label)
-      SELECT ${hashToken(token)}, user_id, label FROM used
+      INSERT INTO device_tokens (token_hash, user_id, label, user_name)
+      SELECT ${hashToken(token)}, user_id, label, user_name FROM used
       RETURNING label, (SELECT role FROM user_roles r WHERE r.user_id = device_tokens.user_id) AS role`) as { label: string; role: string }[];
     if (rows.length === 0) {
       return Response.json({ error: "This code has expired or was already used. Make a new one on the website." }, { status: 410 });

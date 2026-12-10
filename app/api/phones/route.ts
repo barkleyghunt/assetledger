@@ -49,8 +49,8 @@ export async function POST(request: Request) {
     // Old codes are no use to anyone; clear them out as new ones are made.
     await sql`DELETE FROM device_pairings WHERE expires_at < now() - interval '1 day'`;
     const [row] = (await sql`
-      INSERT INTO device_pairings (code_hash, user_id, label, expires_at)
-      VALUES (${pairing}, ${who.userId}, ${label}, now() + make_interval(mins => ${pairingMinutes}))
+      INSERT INTO device_pairings (code_hash, user_id, label, expires_at, user_name)
+      VALUES (${pairing}, ${who.userId}, ${label}, now() + make_interval(mins => ${pairingMinutes}), ${who.name.trim().slice(0, 120)})
       RETURNING expires_at AS "expiresAt"`) as { expiresAt: string }[];
     return Response.json({ link: pairingLink(server, code), pairing, server, expiresAt: row.expiresAt }, { status: 201 });
   } catch (error) {

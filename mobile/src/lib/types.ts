@@ -85,3 +85,19 @@ export const methodLabels: Record<ScanMethod, string> = {
   "lidar-room": "LiDAR room layout",
   "photo-set": "Photo set",
 };
+
+// One element as GET /api/device/workflow returns it (see lib/phone-status.ts on the server).
+// The "blockers" lists say why an action can't be done yet; the server checks again on save.
+export type WorkflowDetail = ServerElement & {
+  gateRule: string;
+  criterion: string;
+  evidence: string;
+  complete: { label: string; needsLocation: boolean; blockers: string[] } | null;
+  approve: { blockers: string[] } | null;
+  reviews: { id: number; stageName: string; evidence: string; at: string }[];
+  events: { id: number; at: string; role: "Contractor" | "Consultant"; by: string | null; kind: string; stageName: string; text: string }[];
+};
+
+export type WorkflowOp =
+  | { op: "transition"; type: "complete" | "comment" | "question" | "hold" | "pass"; id: string; text: string; location?: string; confirmed?: boolean }
+  | { op: "decideReview"; id: number; accept: boolean; reason: string };

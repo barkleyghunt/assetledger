@@ -52,6 +52,10 @@ CREATE TABLE IF NOT EXISTS device_pairings (
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- The person's name, so actions taken on a phone are recorded under their name, as on the website.
+ALTER TABLE device_tokens ADD COLUMN IF NOT EXISTS user_name TEXT;
+ALTER TABLE device_pairings ADD COLUMN IF NOT EXISTS user_name TEXT;
+
 -- Failed phone sign-ins, by a hash of the email, so repeated wrong passwords are slowed
 -- down here before they reach Neon Auth (which sees every attempt from the server's own
 -- address and could otherwise block the website's sign-in too). Old rows are cleared as

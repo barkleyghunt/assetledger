@@ -35,6 +35,7 @@ export async function POST(request: Request) {
   }
 
   let userId: string;
+  let userName = "";
   try {
     // Neon Auth only accepts sign-ins from trusted addresses, so this names the app's own address.
     const res = await fetch(`${base.replace(/\/+$/, "")}/sign-in/email`, {
@@ -42,7 +43,7 @@ export async function POST(request: Request) {
       headers: { "content-type": "application/json", origin: new URL(request.url).origin },
       body: JSON.stringify({ email, password }),
     });
-    const data = (await res.json().catch(() => ({}))) as { user?: { id?: unknown }; message?: unknown; code?: unknown };
+    const data = (await res.json().catch(() => ({}))) as { user?: { id?: unknown; name?: unknown; email?: unknown }; message?: unknown; code?: unknown };
     const message = typeof data.message === "string" ? data.message : "";
     if (!res.ok || typeof data.user?.id !== "string") {
       if (res.status === 401 || (res.status === 400 && /invalid|incorrect|password/i.test(message))) {
@@ -59,6 +60,10 @@ export async function POST(request: Request) {
       return Response.json({ error: "Sign-in is unavailable right now." }, { status: 503 });
     }
     userId = data.user.id;
+    // Same as the website: the person's name, or their email if no name is set.
+    const named = typeof data.user.name === "string" ? data.user.name.trim() : "";
+    const mail = typeof data.user.email === "string" ? data.user.email.trim() : "";
+    userName = (named || mail).slice(0, 120);
   } catch (error) {
     console.error(`[auth] phone sign-in: ${error instanceof Error ? error.message : String(error)}`);
     return Response.json({ error: "Sign-in is unavailable right now." }, { status: 503 });
@@ -74,8 +79,8 @@ export async function POST(request: Request) {
         UPDATE device_tokens SET revoked_at = now()
         WHERE user_id IN (SELECT user_id FROM member) AND label = ${device}::text AND revoked_at IS NULL
       )
-      INSERT INTO device_tokens (token_hash, user_id, label)
-      SELECT ${hashToken(token)}::text, user_id, ${device}::text FROM member
+      INSERT INTO device_tokens (token_hash, user_id, label, user_name)
+      SELECT ${hashToken(token)}::text, user_id, ${device}::text, NULLIF(${userName}::text, '') FROM member
       RETURNING (SELECT role FROM member) AS role`) as { role: string }[];
     if (rows.length === 0) {
       return Response.json({ error: "Your account has no Asset Ledger role yet. Ask the project owner to add one." }, { status: 403 });

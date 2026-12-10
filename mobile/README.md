@@ -15,7 +15,7 @@ The Next.js web app in the repo root stays the place for consultant review and a
 - **History**: every capture, measurement, scale check and defect is logged. There are no edit or delete functions for the log.
 - **Sync**: sends scans, photos and defects to the web app. Files upload straight to Cloudflare R2. Set the web app address and device token in **Settings** (the token is kept in secure storage). Anything not yet sent shows on the **Sync** button, and a failed sync can be repeated safely.
 
-The phone records evidence only. It has no approve or release buttons. Consultant decisions stay in the web app under the existing Contractor/Consultant rules.
+With signal, the phone also takes stage actions under the web app's own Contractor/Consultant rules (the server checks every one). A consultant's phone can approve and release holds, so disconnect a lost phone at once on the website's Phones page. Plan changes stay in the web app. Phones connected before names were recorded must sign out and in again before taking actions, so the history shows the person's name.
 
 ## Not built yet
 
@@ -27,7 +27,7 @@ The phone records evidence only. It has no approve or release buttons. Consultan
 ## Screens
 
 - **Elements**: a photo card per element (the latest photo taken on this phone), its status from the website on the photo, search, and filters All / Your turn / On hold. Sync runs by itself; one line shows its state.
-- **Element page**: swipeable photos, a status card with the stage, Scans / Defects / History behind a tap, and one **Capture** button. The phone records evidence; approvals are made on the website.
+- **Element page**: swipeable photos, a status card with the stage, Scans / Defects / History behind a tap, and one main button that fits the person and the stage: **Complete and continue** (contractor), **Review** (consultant: approve, hold, accept or raise an issue on evidence) or **Capture**. Comment, Ask a question and Full-Stop are one tap away. Stage actions use the website's own rules and need signal; capturing works offline.
 
 ## Accuracy
 

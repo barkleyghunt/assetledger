@@ -73,6 +73,16 @@ test("the password goes only to Neon Auth, from the app's own address", async ()
   assert.equal(body.role, 'Contractor');
 });
 
+test("the phone records the person's name, or their email if they have none, as the website does", async () => {
+  for (const [user, expected] of [[{ id: 'u1', name: ' Pat Mason ', email: 'pat@x.ca' }, 'Pat Mason'], [{ id: 'u1', name: '', email: 'pat@x.ca' }, 'pat@x.ca']]) {
+    const { POST, calls } = load({ auth: ok(user), sql: async () => [{ role: 'Contractor' }] });
+    assert.equal((await POST(post({ email: 'pat@x.ca', password: 'secret123', device: 'iPhone' }))).status, 201);
+    const tokenSql = calls.sql.find((c) => /INSERT INTO device_tokens/.test(c.text));
+    assert.match(tokenSql.text, /user_name/);
+    assert.ok(tokenSql.values.includes(expected), JSON.stringify(tokenSql.values));
+  }
+});
+
 test('an account without an Asset Ledger role gets no token', async () => {
   const { POST } = load({ auth: ok({ id: 'u2' }), sql: async () => [] });
   const res = await POST(post({ email: 'a@b.c', password: 'secret123' }));
