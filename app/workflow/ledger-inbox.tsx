@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { noticeType, type Notice, type NoticeType, type Role } from "./workflow-model";
 
 // Colour and word for each kind of message (the word is there too, so colour is never the only cue).
-export const noticeLabels: Record<NoticeType, string> = { stop: "Full-Stop", hold: "Hold point", question: "Question", other: "" };
+const noticeLabels: Record<NoticeType, string> = { stop: "Full-Stop", hold: "Hold point", question: "Question", other: "" };
 
 export default function LedgerInbox({ notices, role, busy, open, markRead }: {
   notices: Notice[]; role: Role; busy: boolean; open: (id: string) => void; markRead: (ids: number[]) => void;
