@@ -1,4 +1,4 @@
-import { canContinue, criteria, needsConsultant, nextReviewer, stages, type Element, type Model, type Role } from "../app/workflow/workflow-model.ts";
+import { canContinue, criteria, needsConsultant, nextReviewer, noticeType, stages, type Element, type Model, type NoticeType, type Role } from "../app/workflow/workflow-model.ts";
 
 export type PhoneElement = {
   id: string; name: string; location: string; stage: number; stageName: string;
@@ -77,12 +77,12 @@ export function phoneDetail(model: Model, e: Element, role: Role): PhoneElementD
 
 // The phone's inbox: this role's notifications, newest first, with the element's name.
 // Notifications belong to the role (as on the website), so everyone in a role shares them.
-export type PhoneNotice = { id: number; element: string; elementName: string; text: string; at: string; read: boolean };
+export type PhoneNotice = { id: number; element: string; elementName: string; text: string; at: string; read: boolean; type: NoticeType };
 export function phoneInbox(model: Model, role: Role): { unread: number; notices: PhoneNotice[] } {
   const names = new Map(model.elements.map((e) => [e.id, e.name]));
   const mine = model.notices.filter((n) => n.recipient === role);
   return {
     unread: mine.filter((n) => !n.read).length,
-    notices: mine.slice(0, 100).map((n) => ({ id: n.id, element: n.element, elementName: names.get(n.element) ?? "", text: n.text, at: n.at, read: n.read })),
+    notices: mine.slice(0, 100).map((n) => ({ id: n.id, element: n.element, elementName: names.get(n.element) ?? "", text: n.text, at: n.at, read: n.read, type: noticeType(n) })),
   };
 }
