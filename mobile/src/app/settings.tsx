@@ -14,6 +14,7 @@ export default function SettingsScreen() {
   const [password, setPassword] = useState("");
   const [server, setServer] = useState(DEFAULT_SERVER);
   const [showServer, setShowServer] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -66,7 +67,27 @@ export default function SettingsScreen() {
     <ScrollView style={styles.screen} contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <Text style={[styles.muted, { marginBottom: 12 }]}>Use the same email and password as the website.</Text>
       <Field label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" textContentType="username" autoComplete="email" />
-      <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry textContentType="password" autoComplete="password" onSubmitEditing={signIn} returnKeyType="go" />
+      <Field
+        label="Password"
+        value={password}
+        onChangeText={setPassword}
+        secureTextEntry={!showPassword}
+        autoCapitalize="none"
+        autoCorrect={false}
+        spellCheck={false}
+        textContentType="password"
+        autoComplete="password"
+        onSubmitEditing={signIn}
+        returnKeyType="go"
+      />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={showPassword ? "Hide password" : "Show password"}
+        onPress={() => setShowPassword((v) => !v)}
+        style={{ alignSelf: "flex-end", paddingVertical: 10, paddingHorizontal: 4, marginTop: -8, marginBottom: 6, minHeight: 44, justifyContent: "center" }}
+      >
+        <Text style={[styles.note, { marginTop: 0, fontWeight: "600" }]}>{showPassword ? "Hide password" : "Show password"}</Text>
+      </Pressable>
       {showServer ? (
         <Field label="Web app address" value={server} onChangeText={setServer} autoCapitalize="none" autoCorrect={false} keyboardType="url" />
       ) : null}
