@@ -97,7 +97,9 @@ export default function ActScreen() {
         </>
       ) : null}
 
-      {mode === "review" ? (
+      {(mode === "complete" && !e.complete) || (mode === "review" && !e.approve) ? <Text style={styles.body}>This action is not for your role. Go back to the element.</Text> : null}
+
+      {mode === "review" && e.approve ? (
         <>
           {e.evidence ? (
             <View style={{ padding: 14, borderRadius: 12, backgroundColor: "#f6f6f7", marginBottom: 16 }}>

@@ -43,11 +43,11 @@ export async function saveOp(who: Member, opInput: unknown, seqSeen: unknown, al
     logDbError("workflow load", error);
     return { ok: false, status: 503, error: "Database unavailable." };
   }
-  const refused = allow?.(op, current.model);
-  if (refused) return { ok: false, status: 422, error: refused };
   if (seqSeen !== current.seq) {
     return { ok: false, status: 409, error: "Someone else updated the workflow. The latest version is now shown; please check it and try again.", latest: current };
   }
+  const refused = allow?.(op, current.model);
+  if (refused) return { ok: false, status: 422, error: refused };
   const at = new Date().toISOString();
   let model: Model;
   try {

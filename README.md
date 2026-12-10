@@ -156,9 +156,10 @@ Setup:
 
 Routes:
 
+**Deploy order:** run `npm run migrate` first, then deploy. The phone routes read the `user_name` columns and fail without them; adding the columns is safe for the version already running.
+
 - `GET`/`POST`/`DELETE /api/phones`: signed-in web users list their own phones, make a one-time connect code (and check or cancel it), or disconnect one of their own phones. Phones are identified by a separate id, never by their token or its hash.
 - `POST /api/device/login`: the phone signs in with the same email and password as the website. Neon Auth checks the password (the request names the app's own address, which must be in Neon's trusted domains); only accounts with a `user_roles` row get a token. The password is never stored by this server or on the phone, which keeps only its own token. Signing in again on the same phone replaces its old token. After 5 wrong passwords for an email in 15 minutes, further tries are refused here, before reaching Neon Auth.
-- **Deploy order:** run `npm run migrate` first, then deploy. This version's phone routes all read the new `user_name` columns and fail without them; adding the columns is safe for the version already running.
 - `GET`/`POST /api/device/workflow`: one element's workflow as the phone shows it (status, what this person can do and why not, history), and stage actions from the phone: complete, comment, question, Full-Stop, consultant approval and evidence reviews. Every action goes through the same `saveOp` as the website (`lib/workflow-store.ts`), with the role and name from the phone's token; changing the oversight plan stays website-only. Stale changes are refused (409) with the latest version.
 - `POST /api/device/logout`: the phone's own token stops working (used by Sign out on the phone).
 - `POST /api/device/pair`: the phone swaps a one-time code for its own token. Marking the code used and creating the token happen in one statement, so a code can't be used twice.

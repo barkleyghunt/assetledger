@@ -14,6 +14,7 @@ import type { Model } from "@/app/workflow/workflow-model";
 const phoneTransitions = new Set(["complete", "comment", "question", "hold", "pass"]);
 function phoneAllows(element: string) {
   return (op: Op, model: Model): string | null => {
+    if (!model.elements.some((e) => e.id === element)) return "Element not found.";
     if (op.op === "transition") return phoneTransitions.has(op.type) ? (op.id === element ? null : "The action doesn't match this element.") : "Do this on the website.";
     if (op.op === "decideReview") return model.reviews.some((r) => r.id === op.id && r.element === element) ? null : "That review isn't for this element.";
     if (op.op === "markRead") return null;

@@ -43,7 +43,7 @@ export async function POST(request: Request) {
       headers: { "content-type": "application/json", origin: new URL(request.url).origin },
       body: JSON.stringify({ email, password }),
     });
-    const data = (await res.json().catch(() => ({}))) as { user?: { id?: unknown; name?: unknown }; message?: unknown; code?: unknown };
+    const data = (await res.json().catch(() => ({}))) as { user?: { id?: unknown; name?: unknown; email?: unknown }; message?: unknown; code?: unknown };
     const message = typeof data.message === "string" ? data.message : "";
     if (!res.ok || typeof data.user?.id !== "string") {
       if (res.status === 401 || (res.status === 400 && /invalid|incorrect|password/i.test(message))) {

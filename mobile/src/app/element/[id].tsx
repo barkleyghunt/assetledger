@@ -248,7 +248,7 @@ export default function ElementScreen() {
             style={({ pressed }) => ({ flex: 1, height: 52, borderRadius: 12, backgroundColor: colors.blue, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, opacity: pressed || busy ? 0.7 : 1 })}
           >
             <Ionicons name={main.icon} size={20} color="#fff" />
-            <Text style={{ color: "#fff", fontSize: 17, fontWeight: "600" }}>{busy ? "Scanning…" : main.label}</Text>
+            <Text style={{ color: "#fff", fontSize: 17, fontWeight: "600" }}>{busy && main.icon === "camera" ? "Scanning…" : main.label}</Text>
           </Pressable>
         </View>
       </View>
