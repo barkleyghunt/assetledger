@@ -103,6 +103,6 @@ export type WorkflowOp =
   | { op: "decideReview"; id: number; accept: boolean; reason: string };
 
 // One notification in the phone's inbox (from /api/device/inbox).
-export type NoticeType = "stop" | "question" | "approved" | "progress" | "comment" | "plan";
+export type NoticeType = "stop" | "hold" | "question" | "other";
 export type InboxNotice = { id: number; element: string; elementName: string; text: string; at: string; read: boolean; type?: NoticeType };
 export type Inbox = { seq: number; unread: number; notices: InboxNotice[] };
