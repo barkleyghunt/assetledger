@@ -139,3 +139,22 @@ test("several elements can be registered in one change, all or nothing", () => {
   assert.throws(() => parseOp({ op: "addElements", elements: "S01" }), /list/);
   assert.throws(() => applyOp(m, parseOp({ op: "addElements", elements: [] }), actor), /at least one/);
 });
+
+test("scope cards: drafted by anyone, confirmed only by the consultant; a change needs confirming again", () => {
+  const pat = { role: "Contractor", by: "Pat", at: "t1" }, dana = { role: "Consultant", by: "Dana", at: "t2" };
+  const lines = [{ topic: "Repair", requirement: "Lime mortar repair only; no replacement stone", ref: "Spec 04 43 00 §3.4" }, { topic: "", requirement: " ", ref: "" }];
+  const m1 = applyOp(createModel(), parseOp({ op: "setScope", id: "GY-192", lines, note: "", aiAssisted: true }), pat);
+  const e1 = m1.elements.find((e) => e.id === "GY-192");
+  assert.equal(e1.scope.status, "Draft");
+  assert.equal(e1.scope.lines.length, 1, "empty lines are dropped");
+  assert.equal(e1.scope.aiAssisted, true);
+  assert.equal(m1.notices[0].recipient, "Consultant");
+  assert.throws(() => applyOp(m1, parseOp({ op: "confirmScope", id: "GY-192" }), pat), /Only the consultant/);
+  const m2 = applyOp(m1, parseOp({ op: "confirmScope", id: "GY-192" }), dana);
+  assert.equal(m2.elements.find((e) => e.id === "GY-192").scope.status, "Confirmed");
+  assert.equal(m2.notices[0].recipient, "Contractor");
+  assert.throws(() => applyOp(m2, parseOp({ op: "confirmScope", id: "GY-192" }), dana), /already confirmed/);
+  const m3 = applyOp(m2, parseOp({ op: "setScope", id: "GY-192", lines: lines.slice(0, 1), note: "added", aiAssisted: false }), pat);
+  assert.equal(m3.elements.find((e) => e.id === "GY-192").scope.status, "Draft", "a change goes back to draft");
+  assert.throws(() => applyOp(m3, parseOp({ op: "setScope", id: "GY-192", lines: [{ requirement: " " }], note: "" }), pat), /at least one/);
+});

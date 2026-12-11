@@ -3,7 +3,11 @@ export type Rule = "Record only" | "Team check" | "Consultant review" | "Hold po
 export type Light = "red" | "amber" | "green";
 export type Gate = { rule: Rule; hours: number; version: number };
 export type Event = { id: number; at: string; role: Role; by?: string; stage: number; text: string; kind: "Comment" | "Question" | "Decision" | "Progress" | "Evidence" };
-export type Element = { evidenceVersion: number; id: string; name: string; stage: number; gate: Gate; light: Light; submitted: boolean; question: boolean; questionBy?: Role; contractorPassed: boolean; consultantPassed: boolean; contractorHold: boolean; consultantHold: boolean; note: string; evidence: string; location: string; events: Event[]; due?: string };
+export type Element = { evidenceVersion: number; id: string; name: string; stage: number; gate: Gate; light: Light; submitted: boolean; question: boolean; questionBy?: Role; contractorPassed: boolean; consultantPassed: boolean; contractorHold: boolean; consultantHold: boolean; note: string; evidence: string; location: string; events: Event[]; due?: string; scope?: Scope };
+// The approved scope for an element: what may be done to it, each line pointing to its source
+// (sheet, detail or spec clause). Drafted by anyone (by hand or with AI); counts once the consultant confirms it.
+export type ScopeLine = { topic: string; requirement: string; ref: string };
+export type Scope = { status: "Draft" | "Confirmed"; lines: ScopeLine[]; note: string; draftedBy?: string; draftedRole: Role; draftedAt: string; aiAssisted: boolean; confirmedBy?: string; confirmedAt?: string };
 // Only what needs attention gets a type (and a colour): a Full-Stop or hold, and questions.
 // Everything else is plain, so the colours keep their meaning.
 export type NoticeType = "stop" | "hold" | "question" | "other";
@@ -221,4 +225,28 @@ export function addElements(model:Model,elements:{id:string;name:string;location
  if(!elements.length)throw new Error("Choose at least one element.");
  if(elements.length>500)throw new Error("Register up to 500 elements at a time.");
  return elements.reduce((m,e)=>addElement(m,e,role,at,by),model);
+}
+
+// Saves a scope card as a draft (replacing any earlier one). A change to a confirmed card makes it
+// a draft again, and the consultant is asked to confirm it.
+export function setScope(model:Model,id:string,card:{lines:ScopeLine[];note:string;aiAssisted:boolean},role:Role,at:string,by?:string):Model {
+ const e=model.elements.find(x=>x.id===id);
+ if(!e)throw new Error("Element not found.");
+ const lines=card.lines.map(l=>({topic:l.topic.trim(),requirement:l.requirement.trim(),ref:l.ref.trim()})).filter(l=>l.requirement);
+ if(!lines.length)throw new Error("Add at least one scope line.");
+ if(lines.length>40)throw new Error("Keep the scope to 40 lines or fewer.");
+ const scope:Scope={status:"Draft",lines,note:card.note.trim(),draftedBy:by,draftedRole:role,draftedAt:at,aiAssisted:card.aiAssisted};
+ const was=e.scope?.status;
+ const text=`Scope card ${was?"revised":"drafted"}${card.aiAssisted?" with AI assistance":""} (${lines.length} line${lines.length===1?"":"s"}); awaiting consultant confirmation.`;
+ const next={...model,sequence:model.sequence+1,elements:model.elements.map(x=>x.id===id?{...x,scope,events:[...x.events,{id:model.sequence,at,role,by,stage:x.stage,kind:"Comment" as const,text}]}:x)};
+ return role==="Consultant"?next:{...next,sequence:next.sequence+1,notices:[{id:next.sequence,recipient:"Consultant",element:id,type:"question",text:`${stages[e.stage]} · Scope card to confirm — ${text}`,at,read:false},...next.notices]};
+}
+
+// The consultant confirms the draft scope card; from then on work is checked against it.
+export function confirmScope(model:Model,id:string,role:Role,at:string,by?:string):Model {
+ if(role!=="Consultant")throw new Error("Only the consultant can confirm the scope.");
+ const e=model.elements.find(x=>x.id===id);
+ if(!e?.scope)throw new Error("There is no scope card to confirm.");
+ if(e.scope.status==="Confirmed")throw new Error("The scope is already confirmed.");
+ return {...model,sequence:model.sequence+2,elements:model.elements.map(x=>x.id===id?{...x,scope:{...x.scope!,status:"Confirmed",confirmedBy:by,confirmedAt:at},events:[...x.events,{id:model.sequence,at,role,by,stage:x.stage,kind:"Decision" as const,text:"Scope card confirmed by the consultant."}]}:x),notices:[{id:model.sequence+1,recipient:"Contractor",element:id,type:"other",text:`${stages[e.stage]} · Scope confirmed — work on ${id} is now checked against it.`,at,read:false},...model.notices]};
 }

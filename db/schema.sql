@@ -202,6 +202,21 @@ CREATE TABLE IF NOT EXISTS element_positions (
   updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- AI use: one row per request, for the monthly spending cap and a record of what was sent.
+CREATE TABLE IF NOT EXISTS ai_usage (
+  id            BIGSERIAL   PRIMARY KEY,
+  purpose       TEXT        NOT NULL,
+  element_id    TEXT,
+  user_id       TEXT        NOT NULL,
+  user_name     TEXT        NOT NULL,
+  role          TEXT        NOT NULL CHECK (role IN ('Contractor', 'Consultant')),
+  model         TEXT        NOT NULL,
+  input_tokens  INTEGER     NOT NULL,
+  output_tokens INTEGER     NOT NULL,
+  cost_usd      NUMERIC(10,4) NOT NULL,
+  at            TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 -- History is append-only: refuse any UPDATE, DELETE or TRUNCATE on the history tables.
 -- The database owner can still remove these triggers. For a stronger guarantee,
 -- connect the app with a database role that is not the owner (see README).
