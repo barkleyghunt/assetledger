@@ -144,6 +144,8 @@ CREATE TABLE IF NOT EXISTS project_documents (
   uploaded_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS project_documents_ref_idx ON project_documents (kind, reference, uploaded_at);
+-- A new revision says which document it replaces (set when the row is added; never changed).
+ALTER TABLE project_documents ADD COLUMN IF NOT EXISTS replaces TEXT REFERENCES project_documents (id);
 
 -- Which sheets and spec sections apply to an element (e.g. GY-192 -> A-301 detail 5, 04 43 00 3.4).
 -- Append-only: removing a link adds a row to element_document_link_removals, so the record stays.
@@ -182,6 +184,10 @@ CREATE TABLE IF NOT EXISTS project_areas (
 -- Crop views: the part of the sheet that shows this area, and a turn for drawings set sideways.
 ALTER TABLE project_areas ADD COLUMN IF NOT EXISTS crop JSONB;
 ALTER TABLE project_areas ADD COLUMN IF NOT EXISTS rotate INTEGER NOT NULL DEFAULT 0;
+-- The consultant confirms which drawing (sheet, page and crop) is the primary one for documenting an area;
+-- a set often shows the same elevation on several sheets. Changing the drawing clears the confirmation.
+ALTER TABLE project_areas ADD COLUMN IF NOT EXISTS primary_by TEXT;
+ALTER TABLE project_areas ADD COLUMN IF NOT EXISTS primary_at TIMESTAMPTZ;
 CREATE TABLE IF NOT EXISTS project_settings (
   key          TEXT        PRIMARY KEY,
   value        JSONB       NOT NULL,

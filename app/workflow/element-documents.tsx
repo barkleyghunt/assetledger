@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import type { ProjectDocument } from "@/lib/documents";
 
-type Doc = ProjectDocument & { current: boolean };
+type Doc = ProjectDocument & { current: boolean; replacedBy: string | null };
 type DocLink = { id: string; documentId: string; detail: string; addedBy: string; role: string };
 
 // The sheets and spec sections that apply to this element, e.g. A-301 detail 5, 04 43 00 §3.4.
@@ -31,16 +31,20 @@ export default function ElementDocuments({ elementId }: { elementId: string }) {
     };
   }, [fetchAll, apply]);
 
-  async function change(init: RequestInit, url: string) {
+  async function change(init: RequestInit, url: string): Promise<boolean> {
     setBusy(true);
     setMessage("");
     try {
       const res = await fetch(url, init);
       const body = await res.json().catch(() => ({}));
-      if (!res.ok) return setMessage(body.error ?? "Could not save.");
+      if (!res.ok) {
+        setMessage(body.error ?? "Could not save.");
+        return false;
+      }
       setPick("");
       setDetail("");
       apply(await fetchAll());
+      return true;
     } finally {
       setBusy(false);
     }
@@ -48,7 +52,9 @@ export default function ElementDocuments({ elementId }: { elementId: string }) {
 
   const byId = new Map(docs.map((d) => [d.id, d]));
   const label = (d: Doc) => `${d.reference ? `${d.reference} · ` : ""}${d.title}${d.revision ? ` (rev ${d.revision})` : ""}`;
-  const newer = (d: Doc) => (d.current ? null : docs.find((x) => x.current && x.kind === d.kind && x.reference.toUpperCase() === d.reference.toUpperCase()));
+  const newer = (d: Doc) => (d.current ? null : docs.find((x) => x.id === d.replacedBy) ?? null);
+  // Moves a link to the new revision: link the new one with the same detail, then remove the old link.
+  const switchLink = (l: DocLink, to: Doc) => change({ method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ elementId, documentId: to.id, detail: l.detail }) }, "/api/documents/links").then((linked) => linked && change({ method: "DELETE" }, `/api/documents/links?id=${l.id}`));
 
   return <section className="element-docs">
     <h3>Drawings and specifications</h3>
@@ -59,7 +65,7 @@ export default function ElementDocuments({ elementId }: { elementId: string }) {
         const n = newer(d);
         return <li key={l.id}>
           <a href={`/api/documents/file?id=${d.id}`} target="_blank" rel="noreferrer">{label(d)}</a>{l.detail && ` · ${l.detail}`}
-          {n && <span className="docs-warning"> Superseded: newer revision <a href={`/api/documents/file?id=${n.id}`} target="_blank" rel="noreferrer">{n.revision ? `rev ${n.revision}` : "uploaded"}</a></span>}
+          {n && <span className="docs-warning"> Superseded: newer revision <a href={`/api/documents/file?id=${n.id}`} target="_blank" rel="noreferrer">{n.revision ? `rev ${n.revision}` : "uploaded"}</a> <button className="text-button" disabled={busy} onClick={() => void switchLink(l, n)}>Switch</button></span>}
           <button className="text-button" disabled={busy} onClick={() => change({ method: "DELETE" }, `/api/documents/links?id=${l.id}`)} aria-label={`Remove link to ${label(d)}`}>Remove</button>
         </li>;
       })}

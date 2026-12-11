@@ -132,6 +132,7 @@ export default function LivePage() {
       {area ? <><button onClick={() => { setLevel(null); setPick(null); setDraft(null); }}>Whole project</button><span>›</span><strong>{area.code} · {area.name}</strong></> : <strong>Whole project</strong>}
     </nav>
 
+    {area && area.documentId && !area.primaryBy && <p style={{ background: "#fff4e0", color: "#7a5200", borderRadius: 10, padding: "8px 12px", fontWeight: 600, fontSize: 14, margin: "0 0 10px" }}>Not yet confirmed by the consultant as the primary drawing for {area.code}.</p>}
     <div className="live-grid">
       <div>
         {!drawing || !fileName ? <p className="live-muted" style={{ padding: 20 }}>{area ? "This area has no drawing yet." : "No key plan yet."} Set it up on the <Link href="/map">project map</Link>.</p> :

@@ -17,7 +17,7 @@ export async function GET(request: Request) {
     const sql = getSql();
     const docs = (await sql`
       SELECT id, kind, title, reference, revision, file_name AS "fileName", size_bytes::float8 AS "sizeBytes",
-             uploaded_by AS "uploadedBy", role, uploaded_at AS "uploadedAt"
+             uploaded_by AS "uploadedBy", role, uploaded_at AS "uploadedAt", replaces
       FROM project_documents ORDER BY uploaded_at DESC`) as ProjectDocument[];
     const documents = markCurrent(docs.map((d) => ({ ...d, uploadedAt: new Date(d.uploadedAt).toISOString() })));
     const links = element ? await sql`
@@ -31,8 +31,9 @@ export async function GET(request: Request) {
   }
 }
 
-// POST /api/documents { id, fileName, kind, title, reference, revision } — registers a document
-// after its file has been uploaded (the file must be in storage).
+// POST /api/documents { id, fileName, kind, title, reference, revision, replaces? } — registers a
+// document after its file has been uploaded (the file must be in storage). With replaces, it is a new
+// revision of that document and supersedes it.
 export async function POST(request: Request) {
   await connection();
   const who = await requireMember();
@@ -54,12 +55,20 @@ export async function POST(request: Request) {
     const existing = (await sql`SELECT kind, reference, role FROM project_documents WHERE kind = ${input.kind} AND upper(reference) = upper(${input.reference})`) as Pick<ProjectDocument, "kind" | "reference" | "role">[];
     const refused = mayIssue(who.role, input.kind, input.reference, existing);
     if (refused) return Response.json({ error: refused }, { status: 403 });
+    const replaces = typeof body.replaces === "string" && body.replaces ? body.replaces : null;
+    if (replaces) {
+      const old = (await sql`SELECT kind, role FROM project_documents WHERE id = ${replaces}`) as { kind: string; role: string }[];
+      if (!old.length) return Response.json({ error: "The document being replaced wasn't found." }, { status: 404 });
+      if (who.role === "Contractor" && old[0].role === "Consultant" && (old[0].kind === "drawing" || old[0].kind === "specification")) {
+        return Response.json({ error: "The consultant issued this document. Only the consultant can upload a new revision of it." }, { status: 403 });
+      }
+    }
     const size = await objectSize(key);
     if (size == null) return Response.json({ error: "The file didn't arrive in storage. Try the upload again." }, { status: 409 });
     if (size > maxDocumentBytes) return Response.json({ error: "Files over 200 MB aren't accepted. Split the set into smaller PDFs." }, { status: 413 });
     const saved = (await sql`
-      INSERT INTO project_documents (id, kind, title, reference, revision, file_key, file_name, size_bytes, user_id, uploaded_by, role)
-      VALUES (${id}, ${input.kind}, ${input.title}, ${input.reference}, ${input.revision}, ${key}, ${input.fileName}, ${size}, ${who.userId}, ${who.name}, ${who.role})
+      INSERT INTO project_documents (id, kind, title, reference, revision, file_key, file_name, size_bytes, user_id, uploaded_by, role, replaces)
+      VALUES (${id}, ${input.kind}, ${input.title}, ${input.reference}, ${input.revision}, ${key}, ${input.fileName}, ${size}, ${who.userId}, ${who.name}, ${who.role}, ${replaces})
       ON CONFLICT (id) DO NOTHING RETURNING id`) as unknown[];
     if (!saved.length) return Response.json({ error: "This upload is already registered." }, { status: 409 });
     return Response.json({ id }, { status: 201 });
