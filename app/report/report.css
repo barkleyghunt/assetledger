@@ -11,4 +11,7 @@
 .report-small{font-size:13px;color:#555;margin:0 0 6px}.report-note{background:#fff4e0;padding:8px 12px;border-radius:6px}
 .report-foot{margin-top:28px;padding-top:8px;border-top:1px solid #ccc;font-size:12px;color:#555}
 .report-tools{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}.report-tools button{min-height:44px;padding:0 18px;border-radius:8px;border:0;background:#174c99;color:#fff;font-size:15px;font-weight:600;cursor:pointer}
-@media print{.sign-out{display:none}@page{size:letter;margin:0.5in}.report{padding:0;max-width:none}.report-tools,.report-note{display:none}section{break-inside:auto}h2{break-after:avoid}}
+/* Print rules apply to the report only (a named page), not to other pages of the app. */
+@page report{size:letter;margin:0.5in}
+@media print{.sign-out{display:none}.report{page:report;padding:0;max-width:none}.report .report-tools,.report .report-note{display:none}.report section{break-inside:auto}.report h2{break-after:avoid}}
+.report-missing{color:#971f30;font-weight:600}

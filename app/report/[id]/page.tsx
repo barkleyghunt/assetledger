@@ -4,7 +4,13 @@ import ReportView from "../report-view";
 // The element ID is only known at request time, so it is read inside Suspense.
 async function Report({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  return <ReportView id={decodeURIComponent(id)} />;
+  let element = id;
+  try {
+    element = decodeURIComponent(id);
+  } catch {
+    // A stray % in the address: use it as written.
+  }
+  return <ReportView id={element} />;
 }
 
 export default function ConditionReportPage({ params }: { params: Promise<{ id: string }> }) {

@@ -3,17 +3,19 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { criteria, type Element } from "@/app/workflow/workflow-model";
-import { reportSignOffs, reportStatus } from "@/lib/report";
+import { reportPhotos, reportSignOffs, reportStatus } from "@/lib/report";
 import "./report.css";
 
 type FileLink = { name: string; url: string | null };
 type Scan = { id: string; method: string; photoCount: number | null; refTapeMm: number | null; refScanMm: number | null; measurements: { label: string; mm: number | null }[]; notes: string; capturedAt: string; role: string; files: FileLink[] };
 type Defect = { id: string; type: string; severity: number; location: string; sizeMm: number | null; notes: string; proposedRepair: string | null; recordedAt: string; role: string; photoUrl: string | null };
-type Data = { element: Element; me: { name: string; role: string }; scans: Scan[]; defects: Defect[] };
+// scans and defects are null when they could not be loaded, so the report never says "none" by mistake.
+type Data = { element: Element; me: { name: string; role: string }; scans: Scan[] | null; defects: Defect[] | null };
 
 const severityNames = ["", "Minor", "Low", "Moderate", "High", "Severe"];
 const methodNames: Record<string, string> = { "lidar-surface": "3D surface scan (LiDAR)", "lidar-room": "3D room layout (LiDAR)", "photo-set": "Photo set" };
-const date = (iso: string) => new Date(iso).toLocaleString("en-CA", { timeZone: "America/Toronto", year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
+const date = (iso: string) => new Date(iso).toLocaleString("en-CA", { timeZone: "America/Toronto", year: "numeric", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+const notLoaded = <p className="report-missing">Could not be loaded when this report was made. Reload the page before printing.</p>;
 
 // A printable condition report for one element. "Save as PDF" in the browser's print
 // dialog makes the PDF; the page itself is laid out for letter paper.
@@ -34,8 +36,8 @@ export default function ReportView({ id }: { id: string }) {
         if (!flow.ok) return setProblem(flow.body.error ?? "Could not load the workflow. Sign in and try again.");
         const element = (flow.body.model?.elements as Element[] | undefined)?.find((e) => e.id === id);
         if (!element) return setProblem(`No element ${id}.`);
-        setData({ element, me: flow.body.me, scans: files.ok ? files.body.scans : [], defects: files.ok ? files.body.defects : [] });
-        if (!files.ok) setProblem("Scans and defects could not be loaded; the report shows the workflow only.");
+        const list = <T,>(v: unknown): T[] | null => (files.ok && Array.isArray(v) ? (v as T[]) : null);
+        setData({ element, me: flow.body.me, scans: list<Scan>(files.body.scans), defects: list<Defect>(files.body.defects) });
       } catch {
         if (active) setProblem("Could not reach the server.");
       }
@@ -49,8 +51,8 @@ export default function ReportView({ id }: { id: string }) {
   const { element: e, me, scans, defects } = data;
   const status = reportStatus(e);
   const signOffs = reportSignOffs(e);
-  const photos = scans.filter((s) => s.method === "photo-set").flatMap((s) => s.files.filter((f) => f.url && /\.jpe?g$/i.test(f.name))).slice(0, 6);
-  const scaleChecked = scans.filter((s) => s.refTapeMm != null && s.refScanMm != null).length;
+  const photos = scans ? reportPhotos(scans) : [];
+  const scaleChecked = scans ? scans.filter((s) => s.refTapeMm != null && s.refScanMm != null).length : 0;
 
   return <main className="report">
     <div className="report-tools">
@@ -92,8 +94,8 @@ export default function ReportView({ id }: { id: string }) {
     </section>}
 
     <section>
-      <h2>Defects ({defects.length})</h2>
-      {defects.length === 0 ? <p>None recorded.</p> : <table className="report-table">
+      <h2>Defects{defects ? ` (${defects.length})` : ""}</h2>
+      {!defects ? notLoaded : defects.length === 0 ? <p>None recorded.</p> : <table className="report-table">
         <thead><tr><th>Severity</th><th>Type</th><th>Location</th><th>Size</th><th>Notes and proposed repair</th><th>Photo</th></tr></thead>
         <tbody>{defects.map((d) => <tr key={d.id}>
           <td>{severityNames[d.severity] ?? d.severity}</td><td>{d.type}</td><td>{d.location}</td><td>{d.sizeMm != null ? `${d.sizeMm} mm` : ""}</td>
@@ -105,8 +107,8 @@ export default function ReportView({ id }: { id: string }) {
     </section>
 
     <section>
-      <h2>Scans and photo sets ({scans.length})</h2>
-      {scans.length === 0 ? <p>None recorded.</p> : <>
+      <h2>Scans and photo sets{scans ? ` (${scans.length})` : ""}</h2>
+      {!scans ? notLoaded : scans.length === 0 ? <p>None recorded.</p> : <>
         <p className="report-small">{scaleChecked} of {scans.length} with a scale check (tape against scan).</p>
         <table className="report-table">
           <thead><tr><th>Captured</th><th>Method</th><th>Scale check</th><th>Measurements and notes</th></tr></thead>

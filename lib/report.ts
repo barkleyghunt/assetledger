@@ -28,3 +28,8 @@ export function reportStatus(e: Element): ReportStatus {
 export function reportSignOffs(e: Element) {
   return e.events.filter((v) => v.kind === "Decision" || v.kind === "Progress").map((v) => ({ at: v.at, by: v.by ?? "", role: v.role, stage: stages[v.stage] ?? "", text: v.text }));
 }
+
+// Up to six photos from photo sets, for the report. Phones only upload JPEG photos.
+export function reportPhotos<F extends { name: string; url: string | null }>(scans: { method: string; files: F[] }[]): F[] {
+  return scans.filter((s) => s.method === "photo-set").flatMap((s) => s.files.filter((f) => f.url && /\.jpe?g$/i.test(f.name))).slice(0, 6);
+}
