@@ -18,7 +18,7 @@ export function areaBox(v: unknown): Box | null {
   const b = v as Record<string, unknown>;
   const n = (k: string) => (typeof b[k] === "number" && Number.isFinite(b[k]) ? (b[k] as number) : NaN);
   const box = { x: n("x"), y: n("y"), w: n("w"), h: n("h") };
-  if (Object.values(box).some(Number.isNaN) || box.x < 0 || box.y < 0 || box.w <= 0.005 || box.h <= 0.005 || box.x + box.w > 1.0001 || box.y + box.h > 1.0001) {
+  if (Object.values(box).some(Number.isNaN) || box.x < 0 || box.y < 0 || box.w < 0.01 || box.h < 0.01 || box.x + box.w > 1.0001 || box.y + box.h > 1.0001) {
     throw new AreaInputError("The box must sit inside the key plan.");
   }
   const r = (x: number) => Math.round(x * 10000) / 10000;

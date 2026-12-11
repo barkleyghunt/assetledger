@@ -183,6 +183,7 @@ CREATE TABLE IF NOT EXISTS project_settings (
   key          TEXT        PRIMARY KEY,
   value        JSONB       NOT NULL,
   updated_by   TEXT        NOT NULL,
+  role         TEXT        NOT NULL CHECK (role IN ('Contractor', 'Consultant')),
   updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 

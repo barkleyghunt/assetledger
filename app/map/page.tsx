@@ -90,7 +90,9 @@ export default function MapPage() {
     const s = drag.current;
     setEditing((a) => a && { ...a, box: { x: Math.min(s.x, p.x), y: Math.min(s.y, p.y), w: Math.abs(p.x - s.x), h: Math.abs(p.y - s.y) } });
   };
+  // Only a drag in progress ends here; a click on a saved area never clears the selection.
   const up = () => {
+    if (!drag.current) return;
     drag.current = null;
     setEditing((a) => (a?.box && (a.box.w < 0.01 || a.box.h < 0.01) ? null : a));
   };
@@ -118,8 +120,8 @@ export default function MapPage() {
       <h2>2. Areas</h2>
       <p className="muted">Drag on the plan to draw an area. Click an area to change it.</p>
       <div className="map-plan">
-        <DrawingView documentId={planDoc.id} fileName={planDoc.fileName} page={keyPlan.page}>
-          <div ref={layer} className="map-layer" onPointerDown={down} onPointerMove={move} onPointerUp={up} role="application" aria-label="Key plan. Drag to draw an area.">
+        <DrawingView key={`${planDoc.id}-${keyPlan.page}`} documentId={planDoc.id} fileName={planDoc.fileName} page={keyPlan.page}>
+          <div ref={layer} className="map-layer" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} role="application" aria-label="Key plan. Drag to draw an area.">
             {shown.filter((a) => a.box).map((a) => <div key={a === editing ? "editing" : a.code}
               className={`map-box ${editing && (a === editing || a.code === editing.code) ? "selected" : ""} ${a === editing && isNew ? "draft" : ""}`}
               style={{ left: `${a.box!.x * 100}%`, top: `${a.box!.y * 100}%`, width: `${a.box!.w * 100}%`, height: `${a.box!.h * 100}%` }}
@@ -131,7 +133,7 @@ export default function MapPage() {
       </div>
     </>}
 
-    {editing && <form className="map-form" onSubmit={(e) => { e.preventDefault(); void save(() => call("/api/areas", { method: "POST", body: JSON.stringify({ area: editing }) }), `${editing.code.toUpperCase()} saved.`).then((ok) => ok && setEditing(null)); }}>
+    {editing && <form className="map-form" onSubmit={(e) => { e.preventDefault(); void save(() => call("/api/areas", { method: "POST", body: JSON.stringify({ area: editing, create: isNew }) }), `${editing.code.toUpperCase()} saved.`).then((ok) => ok && setEditing(null)); }}>
       <strong>{isNew ? "New area" : `Area ${editing.code}`}</strong>
       <div className="map-row">
         <label>Code<input value={editing.code} disabled={!isNew} onChange={(e) => setEditing({ ...editing, code: e.target.value.toUpperCase() })} placeholder="S, RF, L2" maxLength={13} style={{ width: 110 }} required /></label>
@@ -143,6 +145,10 @@ export default function MapPage() {
           <select value={editing.documentId ?? ""} onChange={(e) => setEditing({ ...editing, documentId: e.target.value || null })}>
             <option value="">Not yet</option>
             {drawings.map((d) => <option key={d.id} value={d.id}>{docLabel(d)}</option>)}
+            {editing.documentId && !drawings.some((d) => d.id === editing.documentId) && (() => {
+              const old = docs.find((d) => d.id === editing.documentId);
+              return <option value={editing.documentId}>{old ? `${docLabel(old)} · superseded` : "Earlier drawing"}</option>;
+            })()}
           </select>
         </label>
         <label>Page<input type="number" min={1} value={editing.page} onChange={(e) => setEditing({ ...editing, page: Math.max(1, Number(e.target.value) || 1) })} style={{ width: 90 }} /></label>

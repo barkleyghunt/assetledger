@@ -28,13 +28,35 @@ test('no role, no map', async () => {
   assert.equal((await route({ who: null }).GET()).status, 403);
 });
 
-test('an area is saved by code, with its box and drawing', async () => {
-  const r = route({ answer: docExists });
-  const res = await r.POST(post({ area: { code: 's', name: 'South elevation', kind: 'elevation', box: { x: 0.1, y: 0.1, w: 0.3, h: 0.2 }, documentId: 'd1', page: 2 } }));
-  assert.equal(res.status, 200);
+const area = { code: 's', name: 'South elevation', kind: 'elevation', box: { x: 0.1, y: 0.1, w: 0.3, h: 0.2 }, documentId: 'd1', page: 2 };
+const dana = { userId: 'u2', name: 'Dana', role: 'Consultant' };
+
+test('a new area is added; a taken code is refused instead of replaced', async () => {
+  const r = route({ answer: (t) => (/FROM project_documents/.test(t) ? [{}] : /INSERT INTO project_areas/.test(t) ? [{ code: 'S' }] : []) });
+  assert.equal((await r.POST(post({ area, create: true }))).status, 201);
   const save = r.sql.find((s) => /INSERT INTO project_areas/.test(s.text));
   assert.ok(save.values.includes('S') && save.values.includes('d1') && save.values.includes('Pat Mason'));
-  assert.match(save.text, /ON CONFLICT \(code\) DO UPDATE/);
+  assert.match(save.text, /DO NOTHING/);
+  assert.equal((await route({ answer: docExists }).POST(post({ area, create: true }))).status, 409);
+});
+
+test("an area is updated by code; a contractor can't change or remove the consultant's", async () => {
+  const byConsultant = (t) => (/FROM project_documents/.test(t) ? [{}] : /SELECT role FROM project_areas/.test(t) ? [{ role: 'Consultant' }] : []);
+  assert.equal((await route({ answer: byConsultant }).POST(post({ area }))).status, 403);
+  assert.equal((await route({ answer: byConsultant }).DELETE(new Request('https://x.test/api/areas?code=S', { method: 'DELETE' }))).status, 403);
+  const ok = route({ who: dana, answer: byConsultant });
+  assert.equal((await ok.POST(post({ area }))).status, 200);
+  assert.ok(ok.sql.some((s) => /UPDATE project_areas/.test(s.text)));
+  const del = route({ who: dana, answer: byConsultant });
+  assert.equal((await del.DELETE(new Request('https://x.test/api/areas?code=S', { method: 'DELETE' }))).status, 200);
+  assert.equal((await route({ answer: docExists }).POST(post({ area }))).status, 404);
+});
+
+test('the map loads with its key plan and areas', async () => {
+  const r = route({ answer: (t) => (/project_settings/.test(t) ? [{ value: { documentId: 'd9', page: 1 } }] : [{ code: 'S', name: 'South', kind: 'elevation', box: null, documentId: null, page: 1, role: 'Consultant' }]) });
+  const body = await (await r.GET()).json();
+  assert.deepEqual(body.keyPlan, { documentId: 'd9', page: 1 });
+  assert.equal(body.areas[0].code, 'S');
 });
 
 test('bad areas, unknown drawings and a missing key plan drawing are refused', async () => {
@@ -44,9 +66,12 @@ test('bad areas, unknown drawings and a missing key plan drawing are refused', a
   assert.equal((await route().POST(post({ keyPlan: { documentId: '', page: 1 } }))).status, 400);
 });
 
-test('the key plan is one saved setting', async () => {
+test("the key plan is one saved setting; a contractor can't change the consultant's", async () => {
   const r = route({ answer: docExists });
   assert.equal((await r.POST(post({ keyPlan: { documentId: 'd9', page: 3 } }))).status, 200);
   const save = r.sql.find((s) => /INSERT INTO project_settings/.test(s.text));
-  assert.ok(save.values.includes(JSON.stringify({ documentId: 'd9', page: 3 })));
+  assert.ok(save.values.includes(JSON.stringify({ documentId: 'd9', page: 3 })) && save.values.includes('Contractor'));
+  const set = (t) => (/FROM project_documents/.test(t) ? [{}] : /FROM project_settings/.test(t) ? [{ role: 'Consultant' }] : []);
+  assert.equal((await route({ answer: set }).POST(post({ keyPlan: { documentId: 'd9', page: 1 } }))).status, 403);
+  assert.equal((await route({ answer: docExists }).POST(post({ keyPlan: { documentId: 'd9', page: 0 } }))).status, 400);
 });
