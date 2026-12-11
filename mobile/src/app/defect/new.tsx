@@ -66,7 +66,7 @@ export default function NewDefectScreen() {
       <Field label="Location on element" value={location} onChangeText={setLocation} placeholder="Left return, 2nd course" />
       <Field label="Size (mm, optional)" value={size} onChangeText={setSize} keyboardType="numeric" placeholder="Crack length, loss depth…" />
       <Field label="Notes" value={notes} onChangeText={setNotes} multiline />
-      <Field label="Proposed repair (optional)" value={repair} onChangeText={setRepair} placeholder="Rake out and repoint, lime mortar" multiline />
+      <Field label="Proposed repair (optional)" value={repair} onChangeText={setRepair} placeholder="e.g. Consolidate and fill, or replace with matching material" multiline />
       {photoUri ? <Image source={{ uri: photoUri }} style={{ width: "100%", aspectRatio: 4 / 3, borderRadius: 10, marginBottom: 12 }} /> : null}
       <Button title={photoUri ? "Retake photo" : "Add photo"} kind="secondary" onPress={takePhoto} />
       <Button title="Save defect" onPress={save} />

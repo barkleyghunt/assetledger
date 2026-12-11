@@ -15,3 +15,4 @@
 @page report{size:letter;margin:0.5in}
 @media print{.sign-out{display:none}.report{page:report;padding:0;max-width:none}.report .report-tools,.report .report-note{display:none}.report section{break-inside:auto}.report h2{break-after:avoid}}
 .report-missing{color:#971f30;font-weight:600}
+.report-list{margin:0;padding-left:18px}.report-list li{margin:2px 0}
