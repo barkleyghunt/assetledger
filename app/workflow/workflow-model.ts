@@ -175,3 +175,15 @@ export function decideReview(model:Model,id:number,accept:boolean,reason:string,
  }
  return {...next,reviews:next.reviews.map(r=>r.id===id?{...r,status:accept?"Accepted":"Full-Stop",decision:reason.trim()}:r)};
 }
+
+// Registers a new element (e.g. tagged on a drawing). It starts at Identification under the
+// current plan. Element IDs are permanent and unique, ignoring case.
+export function addElement(model:Model,element:{id:string;name:string;location:string},role:Role,at:string,by?:string):Model {
+ const id=element.id.trim().toUpperCase(),name=element.name.trim(),location=element.location.trim();
+ if(!/^[A-Z0-9][A-Z0-9-]{0,39}$/.test(id))throw new Error("Element number: letters, numbers and dashes, up to 40 characters.");
+ if(model.elements.some(e=>e.id.toUpperCase()===id))throw new Error(`${id} already exists. Element numbers are never reused.`);
+ if(!name||name.length>120)throw new Error("Describe the element (up to 120 characters).");
+ if(location.length>120)throw new Error("Location is too long (up to 120 characters).");
+ const e:Element={evidenceVersion:0,id,name,stage:0,gate:{...model.plan[0]},light:"amber",submitted:false,question:false,contractorPassed:false,consultantPassed:false,contractorHold:false,consultantHold:false,note:"",evidence:"",location,events:[{id:model.sequence,at,role,by,stage:0,kind:"Progress",text:`Element ${id} registered: ${name}${location?` at ${location}`:""}.`}]};
+ return {...model,elements:[...model.elements,e],sequence:model.sequence+1};
+}

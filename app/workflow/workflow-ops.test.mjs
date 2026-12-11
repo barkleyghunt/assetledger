@@ -67,3 +67,31 @@ test('replayLegacy rebuilds valid history and names the problem when the rules n
   const broken = [{ ...contractor, op: { op: 'transition', type: 'comment', id: 'NO-SUCH', text: 'x' } }];
   assert.throws(() => replayLegacy(broken), (e) => e instanceof HistoryError && /could not be rebuilt: Element not found/.test(e.message));
 });
+
+test("a new element is registered once, at Identification, under the person; numbers are never reused", async () => {
+  const { applyOp, parseOp } = await import("./workflow-ops.ts");
+  const { createModel } = await import("./workflow-model.ts");
+  const assertMod = (await import("node:assert/strict")).default;
+  const actor = { role: "Contractor", by: "Pat Mason", at: "2026-12-10T10:00:00Z" };
+  const op = parseOp({ op: "addElement", id: "s-wn-03", name: "Window, south elevation", location: "South elevation", extra: "dropped" });
+  assertMod.deepEqual(op, { op: "addElement", id: "s-wn-03", name: "Window, south elevation", location: "South elevation" });
+  const m = applyOp(createModel(), op, actor);
+  const e = m.elements.at(-1);
+  assertMod.equal(e.id, "S-WN-03");
+  assertMod.equal(e.stage, 0);
+  assertMod.equal(e.events[0].by, "Pat Mason");
+  assertMod.throws(() => applyOp(m, { ...op, id: "S-WN-03" }, actor), /never reused/);
+  assertMod.throws(() => applyOp(m, { ...op, id: "S WN 04" }, actor), /letters, numbers and dashes/);
+  assertMod.throws(() => applyOp(m, { ...op, id: "S-WN-04", name: " " }, actor), /Describe/);
+});
+
+test("a registered element takes the plan's first stage rule (e.g. a hold point) and may have no location", () => {
+  const actor = { role: "Consultant", by: "Dana", at: "2026-12-10T10:00:00Z" };
+  const start = createModel();
+  start.plan = start.plan.map((g, i) => (i === 0 ? { ...g, rule: "Hold point" } : g));
+  const op = parseOp({ op: "addElement", id: "N-DR-01", name: "Front door" });
+  assert.equal(op.location, "");
+  const e = applyOp(start, op, actor).elements.at(-1);
+  assert.equal(e.gate.rule, "Hold point");
+  assert.equal(e.events[0].role, "Consultant");
+});

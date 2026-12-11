@@ -89,6 +89,8 @@ export async function DELETE(request: Request) {
     const now = (await sql`SELECT role FROM project_areas WHERE code = ${code}`) as { role: string }[];
     if (!now.length) return Response.json({ error: "Area not found." }, { status: 404 });
     if (who.role === "Contractor" && now[0].role === "Consultant") return consultantOnly(`area ${code}`);
+    const placed = (await sql`SELECT count(*)::int AS n FROM element_positions WHERE area_code = ${code}`) as { n: number }[];
+    if (placed[0]?.n) return Response.json({ error: `${placed[0].n} element${placed[0].n === 1 ? " is" : "s are"} placed on ${code}. Move them to another area first.` }, { status: 409 });
     await sql`DELETE FROM project_areas WHERE code = ${code}`;
     return Response.json({ ok: true });
   } catch (error) {

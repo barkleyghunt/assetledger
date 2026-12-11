@@ -168,7 +168,7 @@ export default function MapPage() {
       <ul className="map-list">{areas.map((a) => {
         const d = docs.find((x) => x.id === a.documentId);
         return <li key={a.code}>
-          <span><strong>{a.code}</strong> · {a.name} <span className="muted">({kindNames[a.kind]}{a.box ? "" : ", not on the key plan"})</span></span>
+          <span><Link href={`/map/${encodeURIComponent(a.code)}`}><strong>{a.code}</strong> · {a.name}</Link> <span className="muted">({kindNames[a.kind]}{a.box ? "" : ", not on the key plan"})</span></span>
           <span className="muted">{d ? `${docLabel(d)}${a.page > 1 ? `, page ${a.page}` : ""}${d.current ? "" : " · superseded"}` : "No drawing yet"}</span>
         </li>;
       })}</ul>
