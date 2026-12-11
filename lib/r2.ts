@@ -37,9 +37,21 @@ export async function signedUploadUrl(key: string): Promise<string> {
 }
 
 // Signed GET for viewing a file in the web app. Valid for 15 minutes.
-export async function signedDownloadUrl(key: string): Promise<string> {
-  const signed = await client().sign(new Request(objectUrl(key, 900), { method: "GET" }), { aws: { signQuery: true } });
+// contentType makes the browser show the file (e.g. a PDF) instead of only downloading it.
+export async function signedDownloadUrl(key: string, contentType?: string): Promise<string> {
+  const url = objectUrl(key, 900);
+  if (contentType) url.searchParams.set("response-content-type", contentType);
+  const signed = await client().sign(new Request(url, { method: "GET" }), { aws: { signQuery: true } });
   return signed.url;
+}
+
+// Size in bytes of an uploaded file, or null if it isn't there.
+export async function objectSize(key: string): Promise<number | null> {
+  const signed = await client().sign(new Request(objectUrl(key, 300), { method: "HEAD" }), { aws: { signQuery: true } });
+  const res = await fetch(signed.url, { method: "HEAD" });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`File storage answered ${res.status}.`);
+  return Number(res.headers.get("content-length") ?? 0);
 }
 
 // Object keys are built on the server only, from validated IDs.
@@ -54,4 +66,16 @@ export function defectPhotoKey(elementId: string, defectId: string): string | nu
   const element = elementId.replace(/[^A-Za-z0-9_-]/g, "_");
   if (!safe.test(defectId)) return null;
   return `elements/${element}/defects/${defectId}.jpg`;
+}
+
+// Project documents: PDF drawings and specs, or images and Office files.
+export const documentTypes: Record<string, string> = {
+  pdf: "application/pdf", jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png",
+  docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+};
+export function documentKey(documentId: string, fileName: string): string | null {
+  const ext = /\.([a-z]+)$/i.exec(fileName)?.[1]?.toLowerCase();
+  if (!safe.test(documentId) || !ext || !documentTypes[ext]) return null;
+  return `documents/${documentId}/file.${ext}`;
 }

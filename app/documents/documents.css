@@ -1,0 +1,11 @@
+.docs{max-width:860px;margin:0 auto;padding:56px 20px;font-family:Inter,system-ui,sans-serif;color:#1c1c1e}
+.docs h1{font-size:30px;margin:20px 0 6px}.docs h2{font-size:18px;margin:32px 0 8px}.docs .muted{color:#5b5b60;margin:0}
+.docs-card{margin-top:28px;padding:20px;border:1px solid #e4e4e7;border-radius:16px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.docs-card label{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14px}.docs-card .wide{grid-column:1/-1}
+.docs input,.docs select{min-height:44px;padding:0 12px;border:1px solid #d4d4d8;border-radius:12px;font:inherit;font-weight:400;background:#fff}
+.docs input[type=file]{padding:10px 12px}
+.docs-primary{min-height:52px;border-radius:12px;border:0;background:#1d4ed8;color:#fff;font:inherit;font-size:16px;font-weight:600;cursor:pointer}.docs-primary:disabled{opacity:.5}
+.docs-row{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:12px 0;border-top:1px solid #ececec}
+.docs-row a{color:#1d4ed8;font-weight:600}.docs-row .old{color:#8a8a90;text-decoration:line-through}
+.docs-tag{font-size:12px;font-weight:700;padding:2px 8px;border-radius:10px;background:#f1f1f3;color:#5b5b60;margin-left:6px}
+.docs-progress{height:6px;background:#e4e4e7;border-radius:3px;overflow:hidden}.docs-progress>div{height:100%;background:#1d4ed8}

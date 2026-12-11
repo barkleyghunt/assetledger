@@ -126,6 +126,40 @@ CREATE TABLE IF NOT EXISTS workflow_ops (
 -- Rows written before this column existed have none and are replayed instead.
 ALTER TABLE workflow_ops ADD COLUMN IF NOT EXISTS state JSONB;
 
+-- Project drawings, specifications and reports. The file is in R2; this is the register.
+-- Rows are never changed or removed: a new revision of a sheet is a new row with the
+-- same reference, and the newest one is current.
+CREATE TABLE IF NOT EXISTS project_documents (
+  id           TEXT        PRIMARY KEY,
+  kind         TEXT        NOT NULL CHECK (kind IN ('drawing', 'specification', 'report', 'other')),
+  title        TEXT        NOT NULL,
+  reference    TEXT        NOT NULL DEFAULT '',
+  revision     TEXT        NOT NULL DEFAULT '',
+  file_key     TEXT        NOT NULL,
+  file_name    TEXT        NOT NULL,
+  size_bytes   BIGINT      NOT NULL,
+  user_id      TEXT        NOT NULL,
+  uploaded_by  TEXT        NOT NULL,
+  role         TEXT        NOT NULL CHECK (role IN ('Contractor', 'Consultant')),
+  uploaded_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS project_documents_ref_idx ON project_documents (kind, reference, uploaded_at);
+
+-- Which sheets and spec sections apply to an element (e.g. GY-192 -> A-301 detail 5, 04 43 00 3.4).
+-- A link that no longer applies is marked removed, not deleted, so the record stays.
+CREATE TABLE IF NOT EXISTS element_document_links (
+  id           TEXT        PRIMARY KEY,
+  element_id   TEXT        NOT NULL,
+  document_id  TEXT        NOT NULL REFERENCES project_documents (id),
+  detail       TEXT        NOT NULL DEFAULT '',
+  added_by     TEXT        NOT NULL,
+  role         TEXT        NOT NULL CHECK (role IN ('Contractor', 'Consultant')),
+  added_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+  removed_by   TEXT,
+  removed_at   TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS element_document_links_element_idx ON element_document_links (element_id);
+
 -- History is append-only: refuse any UPDATE, DELETE or TRUNCATE on the history tables.
 -- The database owner can still remove these triggers. For a stronger guarantee,
 -- connect the app with a database role that is not the owner (see README).
@@ -143,3 +177,7 @@ CREATE OR REPLACE TRIGGER workflow_ops_append_only
   BEFORE UPDATE OR DELETE ON workflow_ops FOR EACH ROW EXECUTE FUNCTION asset_ledger_forbid_change();
 CREATE OR REPLACE TRIGGER workflow_ops_no_truncate
   BEFORE TRUNCATE ON workflow_ops FOR EACH STATEMENT EXECUTE FUNCTION asset_ledger_forbid_change();
+CREATE OR REPLACE TRIGGER project_documents_append_only
+  BEFORE UPDATE OR DELETE ON project_documents FOR EACH ROW EXECUTE FUNCTION asset_ledger_forbid_change();
+CREATE OR REPLACE TRIGGER project_documents_no_truncate
+  BEFORE TRUNCATE ON project_documents FOR EACH STATEMENT EXECUTE FUNCTION asset_ledger_forbid_change();

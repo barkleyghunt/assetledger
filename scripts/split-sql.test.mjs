@@ -15,6 +15,6 @@ test('comments, quoted text and $$ bodies do not split statements', () => {
 test('the real schema splits into complete statements', () => {
   const statements = splitStatements(readFileSync(new URL('../db/schema.sql', import.meta.url), 'utf8'));
   assert.ok(statements.some(s => s.startsWith('CREATE OR REPLACE FUNCTION') && s.endsWith('$$')));
-  assert.equal(statements.filter(s => s.startsWith('CREATE OR REPLACE TRIGGER')).length, 4);
+  assert.equal(statements.filter(s => s.startsWith('CREATE OR REPLACE TRIGGER')).length, 6); // audit_events, workflow_ops, project_documents
   for (const s of statements) assert.doesNotMatch(s, /--/);
 });

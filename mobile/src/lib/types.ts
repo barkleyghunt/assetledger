@@ -59,15 +59,20 @@ export type Defect = {
 // Matches the web app's audit_events kinds. Append-only.
 export type FieldEvent = { id: number; elementId: string; kind: "Evidence" | "Comment"; text: string; createdAt: string; synced: boolean };
 
+// For any kind of element: masonry, windows, doors, roofing, metalwork, woodwork, plaster, glass.
 export const defectTypes = [
   "Crack",
-  "Spalling",
+  "Loss / missing part",
+  "Loose / displaced",
+  "Rot / decay",
+  "Corrosion",
+  "Water damage",
+  "Spalling / erosion",
   "Open joint",
-  "Displacement",
-  "Erosion / loss",
+  "Broken glass",
+  "Finish / paint failure",
   "Staining",
   "Biological growth",
-  "Corroded fixing",
   "Failed previous repair",
   "Other",
 ];

@@ -10,7 +10,8 @@ type FileLink = { name: string; url: string | null };
 type Scan = { id: string; method: string; photoCount: number | null; refTapeMm: number | null; refScanMm: number | null; measurements: { label: string; mm: number | null }[]; notes: string; capturedAt: string; role: string; files: FileLink[] };
 type Defect = { id: string; type: string; severity: number; location: string; sizeMm: number | null; notes: string; proposedRepair: string | null; recordedAt: string; role: string; photoUrl: string | null };
 // scans and defects are null when they could not be loaded, so the report never says "none" by mistake.
-type Data = { element: Element; me: { name: string; role: string }; scans: Scan[] | null; defects: Defect[] | null };
+type DocRef = { label: string; detail: string; superseded: boolean };
+type Data = { element: Element; me: { name: string; role: string }; scans: Scan[] | null; defects: Defect[] | null; docs: DocRef[] | null };
 
 const severityNames = ["", "Minor", "Low", "Moderate", "High", "Severe"];
 const methodNames: Record<string, string> = { "lidar-surface": "3D surface scan (LiDAR)", "lidar-room": "3D room layout (LiDAR)", "photo-set": "Photo set" };
@@ -28,16 +29,25 @@ export default function ReportView({ id }: { id: string }) {
     let active = true;
     (async () => {
       try {
-        const [flow, files] = await Promise.all([
+        const [flow, files, docs] = await Promise.all([
           fetch("/api/workflow", { cache: "no-store" }).then(async (r) => ({ ok: r.ok, body: await r.json().catch(() => ({})) })),
           fetch(`/api/scans?elementId=${encodeURIComponent(id)}`, { cache: "no-store" }).then(async (r) => ({ ok: r.ok, body: await r.json().catch(() => ({})) })),
+          fetch(`/api/documents?element=${encodeURIComponent(id)}`, { cache: "no-store" }).then(async (r) => ({ ok: r.ok, body: await r.json().catch(() => ({})) })),
         ]);
         if (!active) return;
         if (!flow.ok) return setProblem(flow.body.error ?? "Could not load the workflow. Sign in and try again.");
         const element = (flow.body.model?.elements as Element[] | undefined)?.find((e) => e.id === id);
         if (!element) return setProblem(`No element ${id}.`);
         const list = <T,>(v: unknown): T[] | null => (files.ok && Array.isArray(v) ? (v as T[]) : null);
-        setData({ element, me: flow.body.me, scans: list<Scan>(files.body.scans), defects: list<Defect>(files.body.defects) });
+        type D = { id: string; reference: string; title: string; revision: string; current: boolean };
+        const byId = new Map(((docs.ok && Array.isArray(docs.body.documents) ? docs.body.documents : []) as D[]).map((d) => [d.id, d]));
+        const refs = docs.ok && Array.isArray(docs.body.links)
+          ? (docs.body.links as { documentId: string; detail: string }[]).flatMap((l) => {
+            const d = byId.get(l.documentId);
+            return d ? [{ label: `${d.reference ? `${d.reference} · ` : ""}${d.title}${d.revision ? ` (rev ${d.revision})` : ""}`, detail: l.detail, superseded: !d.current }] : [];
+          })
+          : null;
+        setData({ element, me: flow.body.me, scans: list<Scan>(files.body.scans), defects: list<Defect>(files.body.defects), docs: refs });
       } catch {
         if (active) setProblem("Could not reach the server.");
       }
@@ -48,7 +58,7 @@ export default function ReportView({ id }: { id: string }) {
   }, [id]);
 
   if (!data) return <main className="report"><p>{problem || "Preparing report…"}</p></main>;
-  const { element: e, me, scans, defects } = data;
+  const { element: e, me, scans, defects, docs } = data;
   const status = reportStatus(e);
   const signOffs = reportSignOffs(e);
   const photos = scans ? reportPhotos(scans) : [];
@@ -84,6 +94,13 @@ export default function ReportView({ id }: { id: string }) {
         {e.evidence && <tr><th>Evidence</th><td>{e.evidence}</td></tr>}
         {e.note && <tr><th>Latest note</th><td>{e.note}</td></tr>}
       </tbody></table>
+    </section>
+
+    <section>
+      <h2>Drawings and specifications</h2>
+      {!docs ? notLoaded : docs.length === 0 ? <p>None linked.</p> : <ul className="report-list">
+        {docs.map((d, i) => <li key={i}>{d.label}{d.detail && ` · ${d.detail}`}{d.superseded && <strong className="report-missing"> (superseded: a newer revision exists)</strong>}</li>)}
+      </ul>}
     </section>
 
     {photos.length > 0 && <section className="report-photos">
