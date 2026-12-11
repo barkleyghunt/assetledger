@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
 import DrawingView from "@/components/drawing-view";
 import CropPicker from "./crop-picker";
+import PageBox from "./page-box";
 import { rotation } from "@/lib/crop";
 import type { Area, AreaKind, Box } from "@/lib/areas";
 import type { ProjectDocument } from "@/lib/documents";
@@ -114,7 +115,7 @@ export default function MapPage() {
           {drawings.map((d) => <option key={d.id} value={d.id}>{docLabel(d)}</option>)}
         </select>
       </label>
-      <label>Page<input type="number" min={1} value={planPick.page} onChange={(e) => setPlanPick({ ...planPick, page: Math.max(1, Number(e.target.value) || 1) })} style={{ width: 90 }} /></label>
+      <PageBox key={planPick.documentId || "none"} documentId={planPick.documentId || null} fileName={docs.find((d) => d.id === planPick.documentId)?.fileName} value={planPick.page} onChange={(page) => setPlanPick({ ...planPick, page })} />
       <button className="map-btn" disabled={busy || !planPick.documentId}>Use as key plan</button>
     </form>}
 
@@ -153,7 +154,7 @@ export default function MapPage() {
             })()}
           </select>
         </label>
-        <label>Page<input type="number" min={1} value={editing.page} onChange={(e) => setEditing({ ...editing, page: Math.max(1, Number(e.target.value) || 1) })} style={{ width: 90 }} /></label>
+        <PageBox key={editing.documentId ?? "none"} documentId={editing.documentId} fileName={docs.find((d) => d.id === editing.documentId)?.fileName} value={editing.page} onChange={(page) => setEditing({ ...editing, page })} />
       </div>
       {editing.documentId && (() => {
         const d = docs.find((x) => x.id === editing.documentId);
