@@ -84,3 +84,14 @@ test("a new element is registered once, at Identification, under the person; num
   assertMod.throws(() => applyOp(m, { ...op, id: "S WN 04" }, actor), /letters, numbers and dashes/);
   assertMod.throws(() => applyOp(m, { ...op, id: "S-WN-04", name: " " }, actor), /Describe/);
 });
+
+test("a registered element takes the plan's first stage rule (e.g. a hold point) and may have no location", () => {
+  const actor = { role: "Consultant", by: "Dana", at: "2026-12-10T10:00:00Z" };
+  const start = createModel();
+  start.plan = start.plan.map((g, i) => (i === 0 ? { ...g, rule: "Hold point" } : g));
+  const op = parseOp({ op: "addElement", id: "N-DR-01", name: "Front door" });
+  assert.equal(op.location, "");
+  const e = applyOp(start, op, actor).elements.at(-1);
+  assert.equal(e.gate.rule, "Hold point");
+  assert.equal(e.events[0].role, "Consultant");
+});

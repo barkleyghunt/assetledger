@@ -153,7 +153,7 @@ This is a control for a small invited group. It is not a certified audit or comp
 
 ### Project map
 
-**Project map** (top of the workflow page) is set up once per project: choose the key plan (a drawing and page), then drag on it to draw a box for each elevation, roof, floor or zone, give it a code (the first part of element numbers, e.g. `S`, `RF`, `L2`) and say which drawing shows it. PDF pages and images are shown in the browser. Areas and the key plan are layout settings, so they can be changed, but a contractor can't change or remove what the consultant set up, and a new area can't replace one with the same code. Click an area's name to open its drawing: every element on it shows as a dot in red, amber or green. In **Tag elements**, choose the type (and bay and course for stone, brick, terracotta, cast stone and roofing), then click on the drawing: the element is registered in the workflow with the next number (e.g. `S-WN-04`) and placed there. Existing elements can be placed or moved the same way; missing and duplicate numbers are pointed out. **Run `npm run migrate` before deploying** (table `element_positions`). The live zoomable colour view of the whole project builds on this. **Run `npm run migrate` before deploying** (tables `project_areas` and `project_settings`).
+**Project map** (top of the workflow page) is set up once per project: choose the key plan (a drawing and page), then drag on it to draw a box for each elevation, roof, floor or zone, give it a code (the first part of element numbers, e.g. `S`, `RF`, `L2`) and say which drawing shows it. PDF pages and images are shown in the browser. Areas and the key plan are layout settings, so they can be changed, but a contractor can't change or remove what the consultant set up, and a new area can't replace one with the same code. Click an area's name to open its drawing: every element on it shows as a dot in red, amber or green. In **Tag elements**, choose the type (and bay and course for stone, brick, terracotta, cast stone and roofing), then click on the drawing: the element is registered in the workflow with the next number (e.g. `S-WN-04`) and placed there. Existing elements can be placed or moved the same way; missing and duplicate numbers are pointed out. Positions are layout and can be moved, but a contractor can't move what the consultant placed; an area with elements on it can't be removed. Element registrations are part of the permanent workflow history. **Run `npm run migrate` before deploying** (table `element_positions`). **Run `npm run migrate` before deploying** (tables `project_areas` and `project_settings`).
 
 ### Element numbering
 
@@ -165,7 +165,7 @@ For any kind of element, read off the drawings (`lib/numbering.ts`):
 - Types: ST stone, BR brick, TC terracotta, CS cast stone, WN window, DR door, RF roofing, MT metalwork, WD woodwork/millwork, PL plaster, GL glass/stained glass, FX fixture/fitting, OT other.
 - Order: on an elevation, left to right facing it from outside, courses bottom up; inside, clockwise from the room's entry door; on a roof, by slope, then eaves up. Numbers are never reused; a broken piece becomes `…03A`, `…03B`.
 
-The rules (reading, sorting, next number, duplicate and gap checks) are in place; tagging elements on an uploaded elevation comes next.
+Tagging uses these rules on each area's drawing (see Project map).
 
 ## Condition reports (PDF)
 

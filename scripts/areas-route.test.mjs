@@ -49,6 +49,9 @@ test("an area is updated by code; a contractor can't change or remove the consul
   assert.ok(ok.sql.some((s) => /UPDATE project_areas/.test(s.text)));
   const del = route({ who: dana, answer: byConsultant });
   assert.equal((await del.DELETE(new Request('https://x.test/api/areas?code=S', { method: 'DELETE' }))).status, 200);
+  const withElements = (t) => (/SELECT role FROM project_areas/.test(t) ? [{ role: 'Consultant' }] : /count\(\*\)/.test(t) ? [{ n: 3 }] : []);
+  const blocked = await route({ who: dana, answer: withElements }).DELETE(new Request('https://x.test/api/areas?code=S', { method: 'DELETE' }));
+  assert.equal(blocked.status, 409);
   assert.equal((await route({ answer: docExists }).POST(post({ area }))).status, 404);
 });
 

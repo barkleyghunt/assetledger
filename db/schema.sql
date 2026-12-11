@@ -190,7 +190,7 @@ CREATE TABLE IF NOT EXISTS project_settings (
 -- Where each element sits on its area's drawing (fractions of the drawing, 0–1). Layout, so it can be moved.
 CREATE TABLE IF NOT EXISTS element_positions (
   element_id   TEXT        PRIMARY KEY,
-  area_code    TEXT        NOT NULL REFERENCES project_areas (code) ON DELETE CASCADE,
+  area_code    TEXT        NOT NULL REFERENCES project_areas (code),
   x            REAL        NOT NULL CHECK (x >= 0 AND x <= 1),
   y            REAL        NOT NULL CHECK (y >= 0 AND y <= 1),
   updated_by   TEXT        NOT NULL,

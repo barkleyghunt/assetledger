@@ -70,13 +70,21 @@ export default function AreaView({ code }: { code: string }) {
   async function run(work: () => Promise<string>) {
     setBusy(true);
     setMessage("");
+    let done: string;
     try {
-      const done = await work();
-      setData(await load());
-      setMessage(done);
+      done = await work();
     } catch (e) {
       setMessage((e as Error).message);
       if ((e as { status?: number }).status === 409) setData(await load().catch(() => data));
+      setBusy(false);
+      return;
+    }
+    // Saved. A failed refresh after that is reported as such, not as a failed save.
+    try {
+      setData(await load());
+      setMessage(done);
+    } catch {
+      setMessage(`${done} Reload the page to see it.`);
     } finally {
       setBusy(false);
     }
@@ -103,8 +111,14 @@ export default function AreaView({ code }: { code: string }) {
     const label = name.trim() || `${elementTypes[type]}, ${area.name}`;
     void run(async () => {
       await call("/api/workflow", { method: "POST", body: JSON.stringify({ seq: data!.seq, op: { op: "addElement", id: next, name: label, location: area.name } }) });
-      await place(next);
       setSelected(next);
+      try {
+        await place(next);
+      } catch {
+        // Registered but not placed: offer it for placing rather than tagging a new one.
+        setPlacing(next);
+        return `${next} is registered but couldn't be placed. Click the drawing again to place it.`;
+      }
       return `${next} tagged.`;
     });
   }
