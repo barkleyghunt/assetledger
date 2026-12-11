@@ -95,3 +95,37 @@ test("a registered element takes the plan's first stage rule (e.g. a hold point)
   assert.equal(e.gate.rule, "Hold point");
   assert.equal(e.events[0].role, "Consultant");
 });
+
+test("area flags: raised by one side, the other is told in red; closed with a note, the raiser is told", () => {
+  const raise = parseOp({ op: "raiseFlag", on: "s", box: { x: 0.1, y: 0.2, w: 0.3, h: 0.1 }, text: "Cracking above windows 3-6" });
+  const m1 = applyOp(createModel(), raise, { role: "Contractor", by: "Pat", at: "2026-12-11T10:00:00Z" });
+  const flag = m1.flags.at(-1);
+  assert.equal(flag.on, "S");
+  assert.equal(flag.status, "Open");
+  assert.equal(m1.notices[0].recipient, "Consultant");
+  assert.equal(m1.notices[0].type, "stop");
+  assert.match(m1.notices[0].text, /Area S/);
+  assert.throws(() => applyOp(m1, parseOp({ op: "closeFlag", id: flag.id, note: " " }), { role: "Consultant", by: "Dana", at: "x" }), /dealt with/);
+  const m2 = applyOp(m1, parseOp({ op: "closeFlag", id: flag.id, note: "Inspected; hairline, monitor" }), { role: "Consultant", by: "Dana", at: "2026-12-11T11:00:00Z" });
+  assert.equal(m2.flags.at(-1).status, "Closed");
+  assert.equal(m2.flags.at(-1).closedBy, "Dana");
+  assert.equal(m2.notices[0].recipient, "Contractor");
+  assert.throws(() => applyOp(m2, parseOp({ op: "closeFlag", id: flag.id, note: "again" }), { role: "Consultant", by: "Dana", at: "x" }), /no longer open/);
+  assert.throws(() => applyOp(createModel(), parseOp({ op: "raiseFlag", on: "plan", box: { x: 0.9, y: 0, w: 0.3, h: 0.1 }, text: "x" }), { role: "Consultant", at: "x" }), /inside the drawing/);
+  assert.throws(() => applyOp(createModel(), parseOp({ op: "raiseFlag", on: "S-WN-01", box: { x: 0, y: 0, w: 0.3, h: 0.1 }, text: "x" }), { role: "Consultant", at: "x" }), /key plan or an area/);
+  const ids = new Set([...m2.notices.map((n) => n.id), ...m2.flags.map((f) => f.id)]);
+  assert.equal(ids.size, m2.notices.length + m2.flags.length, "flag and notice ids don't collide");
+});
+
+test("flags: only the consultant closes the consultant's; flags never change element status; bad flags are refused", () => {
+  const box = { x: 0.1, y: 0.2, w: 0.3, h: 0.1 };
+  const start = createModel();
+  const m = applyOp(start, parseOp({ op: "raiseFlag", on: "PLAN", box, text: "Check before rigging" }), { role: "Consultant", by: "Dana", at: "t" });
+  const id = m.flags.at(-1).id;
+  assert.deepEqual(JSON.parse(JSON.stringify(m.elements)), JSON.parse(JSON.stringify(start.elements)), "flags don't touch elements");
+  assert.throws(() => applyOp(m, parseOp({ op: "closeFlag", id, note: "Done" }), { role: "Contractor", by: "Pat", at: "t" }), /Only the consultant/);
+  assert.equal(applyOp(m, parseOp({ op: "closeFlag", id, note: "Checked" }), { role: "Consultant", by: "Dana", at: "t" }).flags.at(-1).status, "Closed");
+  for (const bad of [{ op: "raiseFlag", on: "S", box: { x: 0.1, y: 0.1, w: 0.2 }, text: "x" }, { op: "raiseFlag", on: "S", box: { ...box, h: NaN }, text: "x" }, { op: "raiseFlag", on: "S".repeat(20), box, text: "x" }, { op: "raiseFlag", on: "S", box }]) {
+    assert.throws(() => parseOp(bad), Error, JSON.stringify(bad));
+  }
+});

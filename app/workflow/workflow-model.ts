@@ -19,7 +19,10 @@ export function noticeType(n: Notice): NoticeType {
 const typeFor: Record<string, NoticeType> = { hold: "stop", "require-review": "hold", question: "question" };
 export type Proposal = { id: number; plan: Gate[]; baseVersion: number; reason: string; at: string; by?: string; status: "Pending" | "Approved" | "Rejected"; decision?: string; decidedAt?: string; decidedBy?: string };
 export type Review = { evidenceVersion: number; id: number; element: string; stage: number; evidence: string; at: string; status: "Pending" | "Accepted" | "Full-Stop"; decision?: string };
-export type Model = { reviews: Review[]; elements: Element[]; plan: Gate[]; version: number; planHistory: string[]; notices: Notice[]; sequence: number; proposals: Proposal[] };
+// A general area of concern drawn on the key plan or an area's drawing (box in fractions, 0–1).
+// Stays open until someone closes it with a note. Saved states from before flags have none.
+export type Flag = { id: number; on: string; box: { x: number; y: number; w: number; h: number }; text: string; role: Role; by?: string; at: string; status: "Open" | "Closed"; closedBy?: string; closedRole?: Role; closedAt?: string; closeNote?: string };
+export type Model = { reviews: Review[]; elements: Element[]; plan: Gate[]; version: number; planHistory: string[]; notices: Notice[]; sequence: number; proposals: Proposal[]; flags?: Flag[] };
 export const stages = ["Identification", "Removal & salvage", "Piece labelling", "Crating", "Crate labelling", "Transportation", "Offsite receipt", "Storage placement"];
 export const criteria = ["Confirm the original ID, condition and drawing location.", "Record the removal method, protection and post-removal condition.", "Confirm the piece label is readable and matches the original ID.", "Record crate ID, contents, packing and protection.", "Verify the external crate label against its contents manifest.", "Record carrier, dispatch condition, destination and custody transfer.", "Record receiving person, arrival condition and any discrepancies.", "Record the exact building, zone, rack/bay and position."];
 export function needsConsultant(e: Element): boolean { return e.gate.rule === "Consultant review" || e.gate.rule === "Hold point" || e.consultantHold || e.question && e.questionBy === "Consultant"; }
@@ -186,4 +189,29 @@ export function addElement(model:Model,element:{id:string;name:string;location:s
  if(location.length>120)throw new Error("Location is too long (up to 120 characters).");
  const e:Element={evidenceVersion:0,id,name,stage:0,gate:{...model.plan[0]},light:"amber",submitted:false,question:false,contractorPassed:false,consultantPassed:false,contractorHold:false,consultantHold:false,note:"",evidence:"",location,events:[{id:model.sequence,at,role,by,stage:0,kind:"Progress",text:`Element ${id} registered: ${name}${location?` at ${location}`:""}.`}]};
  return {...model,elements:[...model.elements,e],sequence:model.sequence+1};
+}
+
+const otherRole=(role:Role):Role=>role==="Contractor"?"Consultant":"Contractor";
+
+// Flags a general area of concern on the key plan ("plan") or an area's drawing (its code).
+// The other side is notified, as a Full-Stop-level (red) notification.
+export function raiseFlag(model:Model,flag:{on:string;box:Flag["box"];text:string},role:Role,at:string,by?:string):Model {
+ const text=flag.text.trim();
+ if(!text)throw new Error("Say what the concern is.");
+ if(!/^(PLAN|[A-Z0-9]{1,6}(-[A-Z0-9]{1,6})?)$/.test(flag.on))throw new Error("Flag must be on the key plan or an area.");
+ const b=flag.box,ok=(v:number)=>Number.isFinite(v)&&v>=0&&v<=1;
+ if(![b.x,b.y,b.w,b.h].every(ok)||b.w<0.005||b.h<0.005||b.x+b.w>1.0001||b.y+b.h>1.0001)throw new Error("Draw the flag inside the drawing.");
+ const f:Flag={id:model.sequence,on:flag.on,box:b,text,role,by,at,status:"Open"};
+ const where=flag.on==="PLAN"?"Key plan":`Area ${flag.on}`;
+ return {...model,flags:[...(model.flags??[]),f],sequence:model.sequence+2,notices:[{id:model.sequence+1,recipient:otherRole(role),element:"",type:"stop",text:`${where} · ${role} flagged an area of concern — ${text}`,at,read:false},...model.notices]};
+}
+
+// Closes an open flag with a note; the side that raised it is told.
+export function closeFlag(model:Model,id:number,note:string,role:Role,at:string,by?:string):Model {
+ const f=(model.flags??[]).find(x=>x.id===id);
+ if(!f||f.status!=="Open")throw new Error("This flag is no longer open.");
+ if(f.role==="Consultant"&&role!=="Consultant")throw new Error("The consultant raised this flag. Only the consultant can close it.");
+ if(!note.trim())throw new Error("Say how the concern was dealt with.");
+ const where=f.on==="PLAN"?"Key plan":`Area ${f.on}`;
+ return {...model,sequence:model.sequence+1,flags:(model.flags??[]).map(x=>x.id===id?{...x,status:"Closed",closedBy:by,closedRole:role,closedAt:at,closeNote:note.trim()}:x),notices:[{id:model.sequence,recipient:f.role,element:"",type:"other",text:`${where} · Flag closed by ${role.toLowerCase()} — ${note.trim()}`,at,read:false},...model.notices]};
 }

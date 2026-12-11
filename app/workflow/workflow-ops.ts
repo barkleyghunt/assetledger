@@ -3,7 +3,7 @@
 // that resulted. The current state is read from the latest saved row, so a later
 // change to the rules or the starting data cannot make existing history unreadable.
 // The role always comes from the signed-in account, never from the browser.
-import { actionTypes, addElement, createModel, decideProposal, decideReview, proposePlan, revisePlan, transition } from "./workflow-model.ts";
+import { actionTypes, addElement, closeFlag, createModel, raiseFlag, decideProposal, decideReview, proposePlan, revisePlan, transition } from "./workflow-model.ts";
 import type { Gate, Model, Role, Rule } from "./workflow-model.ts";
 
 export type Op =
@@ -13,7 +13,9 @@ export type Op =
   | { op: "proposePlan"; plan: Gate[]; reason: string }
   | { op: "decideProposal"; id: number; approve: boolean; reason: string }
   | { op: "markRead"; ids: number[] }
-  | { op: "addElement"; id: string; name: string; location: string };
+  | { op: "addElement"; id: string; name: string; location: string }
+  | { op: "raiseFlag"; on: string; box: { x: number; y: number; w: number; h: number }; text: string }
+  | { op: "closeFlag"; id: number; note: string };
 
 export type Actor = { role: Role; by: string; at: string };
 export type StoredOp = Actor & { op: Op };
@@ -63,6 +65,16 @@ export function parseOp(body: unknown): Op {
       return { op: b.op, plan: plan(b.plan), reason: text(b.reason, "reason") };
     case "decideProposal":
       return { op: "decideProposal", id: int(b.id, "id"), approve: bool(b.approve, "approve"), reason: text(b.reason, "reason") };
+    case "raiseFlag": {
+      const box = (b.box ?? {}) as Record<string, unknown>;
+      const num = (v: unknown, name: string) => {
+        if (typeof v !== "number" || !Number.isFinite(v)) throw new Error(`${name} must be a number.`);
+        return v;
+      };
+      return { op: "raiseFlag", on: text(b.on, "on", 13).toUpperCase(), box: { x: num(box.x, "x"), y: num(box.y, "y"), w: num(box.w, "w"), h: num(box.h, "h") }, text: text(b.text, "text") };
+    }
+    case "closeFlag":
+      return { op: "closeFlag", id: int(b.id, "id"), note: text(b.note, "note") };
     case "addElement":
       return { op: "addElement", id: text(b.id, "id", 40), name: text(b.name, "name", 120), location: text(b.location ?? "", "location", 120) };
     case "markRead":
@@ -86,6 +98,10 @@ export function applyOp(model: Model, op: Op, { role, by, at }: Actor): Model {
       return proposePlan(model, op.plan, op.reason, role, at, by);
     case "decideProposal":
       return decideProposal(model, op.id, op.approve, op.reason, role, at, by);
+    case "raiseFlag":
+      return raiseFlag(model, { on: op.on, box: op.box, text: op.text }, role, at, by);
+    case "closeFlag":
+      return closeFlag(model, op.id, op.note, role, at, by);
     case "addElement":
       return addElement(model, { id: op.id, name: op.name, location: op.location }, role, at, by);
     case "markRead": {
