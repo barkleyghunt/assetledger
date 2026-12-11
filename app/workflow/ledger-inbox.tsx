@@ -1,7 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { Notice, Role } from "./workflow-model";
+import { noticeType, type Notice, type NoticeType, type Role } from "./workflow-model";
+
+// Colour and word for each kind of message (the word is there too, so colour is never the only cue).
+const noticeLabels: Record<NoticeType, string> = { stop: "Full-Stop", hold: "Hold point", question: "Question", other: "" };
 
 export default function LedgerInbox({ notices, role, busy, open, markRead }: {
   notices: Notice[]; role: Role; busy: boolean; open: (id: string) => void; markRead: (ids: number[]) => void;
@@ -13,8 +16,8 @@ export default function LedgerInbox({ notices, role, busy, open, markRead }: {
     <div className="panel-heading"><h2>Ledger Inbox</h2><span className="count">{unread} unread</span></div>
     <p className="hint">{role} mailbox · shared with others in your project role. Reading a message does not complete the asset’s outstanding action.</p>
     <div className="flow-actions">{["Unread", "All"].map(value => <button key={value} aria-pressed={filter === value} onClick={() => setFilter(value)}>{value}</button>)}<button disabled={busy || !unread} onClick={() => markRead(notices.filter(n => !n.read).map(n => n.id))}>Mark all read</button></div>
-    {visible.length ? visible.map(n => <article className={`inbox-note ${n.read ? "read" : ""}`} key={n.id}>
-      <span className="eyebrow">{n.read ? "READ" : "NEW"} · {new Date(n.at).toLocaleString("en-CA", { timeZone: "America/Toronto", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false })} ET</span>
+    {visible.length ? visible.map(n => <article className={`inbox-note note-${noticeType(n)} ${n.read ? "read" : ""}`} key={n.id}>
+      <span className="eyebrow">{noticeLabels[noticeType(n)] && <><span className="note-type">{noticeLabels[noticeType(n)]}</span> · </>}{n.read ? "READ" : "NEW"} · {new Date(n.at).toLocaleString("en-CA", { timeZone: "America/Toronto", month: "short", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false })} ET</span>
       <button className="text-button" onClick={() => open(n.element)}>{n.element || "Project controls"} →</button><p>{n.text}</p>
       {!n.read && <button className="text-button" disabled={busy} onClick={() => markRead([n.id])}>Mark read</button>}
     </article>) : <p className="empty">{filter === "Unread" ? "No unread messages. Outstanding actions remain in Your next actions." : "No messages for this role."}</p>}

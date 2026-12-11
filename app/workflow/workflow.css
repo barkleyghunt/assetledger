@@ -45,3 +45,5 @@
 .phone-card img { width: 120px; height: 90px; object-fit: cover; border-radius: 10px; }
 .phone-card p { margin: 2px 0 0; }
 .phone-files { display: flex; flex-wrap: wrap; gap: 10px; }
+/* Inbox: red for a Full-Stop or hold point, amber for a question, the word shown too. Everything else stays plain. */
+.inbox-note.note-stop,.inbox-note.note-hold{border-left:5px solid #971f30}.inbox-note.note-question{border-left:5px solid #ad7600}.note-type{font-weight:700}.note-stop .note-type,.note-hold .note-type{color:#971f30}.note-question .note-type{color:#7a5200}

@@ -4,7 +4,19 @@ export type Light = "red" | "amber" | "green";
 export type Gate = { rule: Rule; hours: number; version: number };
 export type Event = { id: number; at: string; role: Role; by?: string; stage: number; text: string; kind: "Comment" | "Question" | "Decision" | "Progress" | "Evidence" };
 export type Element = { evidenceVersion: number; id: string; name: string; stage: number; gate: Gate; light: Light; submitted: boolean; question: boolean; questionBy?: Role; contractorPassed: boolean; consultantPassed: boolean; contractorHold: boolean; consultantHold: boolean; note: string; evidence: string; location: string; events: Event[]; due?: string };
-export type Notice = { id: number; recipient: Role; element: string; text: string; at: string; read: boolean };
+// Only what needs attention gets a type (and a colour): a Full-Stop or hold, and questions.
+// Everything else is plain, so the colours keep their meaning.
+export type NoticeType = "stop" | "hold" | "question" | "other";
+export type Notice = { id: number; recipient: Role; element: string; text: string; at: string; read: boolean; type?: NoticeType };
+// Notifications saved before the type was recorded: matched only on the fixed wording the
+// workflow itself writes, never on a person's own text.
+export function noticeType(n: Notice): NoticeType {
+  if (n.type) return n.type;
+  if (/^[^·]+ · (Contractor|Consultant) Full-Stop — /.test(n.text)) return "stop";
+  if (/^[^·]+ · Consultant added a current-stage hold point — /.test(n.text)) return "hold";
+  return "other";
+}
+const typeFor: Record<string, NoticeType> = { hold: "stop", "require-review": "hold", question: "question" };
 export type Proposal = { id: number; plan: Gate[]; baseVersion: number; reason: string; at: string; by?: string; status: "Pending" | "Approved" | "Rejected"; decision?: string; decidedAt?: string; decidedBy?: string };
 export type Review = { evidenceVersion: number; id: number; element: string; stage: number; evidence: string; at: string; status: "Pending" | "Accepted" | "Full-Stop"; decision?: string };
 export type Model = { reviews: Review[]; elements: Element[]; plan: Gate[]; version: number; planHistory: string[]; notices: Notice[]; sequence: number; proposals: Proposal[] };
@@ -26,7 +38,7 @@ export function createModel(): Model {
   {...blank,id:"UB-038",name:"Green marble entrance panel",stage:4,gate:{...plan[4]},light:"green",submitted:true,contractorPassed:true,note:"Demo contractor internal check: crate label and manifest match.",evidence:"Synthetic check: Crate 12 label matches UB-038 on the demo manifest.",location:"Crate 12 · Indoor store",events:[{id:3,at:"2026-11-01T13:15:00Z",role:"Contractor",stage:4,kind:"Decision",text:"Demo internal check passed: crate label verified; no consultant approval required by this stage plan."}]},
   {...blank,id:"HY-142",name:"Limestone parapet coping",stage:0,gate:{...plan[0]},light:"amber",submitted:false,note:"",evidence:"",location:"East elevation · Parapet E-12",events:[]},
  ];
- return {elements,plan,reviews:[],version:1,proposals:[],planHistory:["Version 1 · illustrative consultant oversight plan. No real delegated authority or contractual agreement is recorded."],notices:[{id:4,recipient:"Consultant",element:"GY-192",text:"Internal check complete; removal hold awaits your release.",at:"2026-11-01T13:00:00Z",read:false},{id:5,recipient:"Contractor",element:"JW-582",text:"New consultant question about corner protection.",at:"2026-11-01T13:10:00Z",read:false},{id:6,recipient:"Contractor",element:"UB-038",text:"Crate labelling passed. Start the next stage when ready.",at:"2026-11-01T13:15:00Z",read:false}],sequence:7};
+ return {elements,plan,reviews:[],version:1,proposals:[],planHistory:["Version 1 · illustrative consultant oversight plan. No real delegated authority or contractual agreement is recorded."],notices:[{id:4,recipient:"Consultant",element:"GY-192",text:"Internal check complete; removal hold awaits your release.",at:"2026-11-01T13:00:00Z",read:false,type:"hold"},{id:5,recipient:"Contractor",element:"JW-582",text:"New consultant question about corner protection.",at:"2026-11-01T13:10:00Z",read:false,type:"question"},{id:6,recipient:"Contractor",element:"UB-038",text:"Crate labelling passed. Start the next stage when ready.",at:"2026-11-01T13:15:00Z",read:false,type:"other"}],sequence:7};
 }
 export const actionTypes = ["evidence","comment","question","submit","pass","hold","advance","complete","require-review"] as const;
 // `by` names the signed-in person who acted; it is recorded on the event history.
@@ -120,7 +132,7 @@ export function transition(model:Model, action:Action):Model {
   reviews=[...reviews,{evidenceVersion:e.evidenceVersion,id:model.sequence,element:e.id,stage:e.stage,evidence:e.evidence,at:action.at,status:"Pending"}];
  }
  if(action.type==="pass"&&action.role==="Consultant")reviews=reviews.map(r=>r.element===e.id&&r.stage===e.stage&&r.status==="Pending"?{...r,status:"Accepted",decision:text}:r);
- return {...model,reviews,elements:model.elements.map(x=>x.id===e.id?e:x),sequence:model.sequence+2,notices:[{id:model.sequence+1,recipient,element:e.id,text:`${stages[e.stage]} · ${eventText}`,at:action.at,read:false},...model.notices]};
+ return {...model,reviews,elements:model.elements.map(x=>x.id===e.id?e:x),sequence:model.sequence+2,notices:[{id:model.sequence+1,recipient,element:e.id,text:`${stages[e.stage]} · ${eventText}`,at:action.at,read:false,type:typeFor[action.type]??"other"},...model.notices]};
 }
 function validatePlan(plan:Gate[],reason:string) {
  if(!reason.trim())throw new Error("A reason is required.");
@@ -130,13 +142,13 @@ export function revisePlan(model:Model,plan:Gate[],reason:string,role:Role,at:st
  if(role!=="Consultant")throw new Error("Only the consultant can authorize oversight changes on behalf of the client. Contractors submit change requests.");
  validatePlan(plan,reason);
  const version=model.version+1;
- return {...model,version,plan:plan.map(g=>({rule:g.rule,hours:g.hours,version})),planHistory:[`${at} · Version ${version} · Consultant authorization${by?` by ${by}`:""}: ${reason.trim()}. Subsequent stage starts only; existing checks and holds retained.`,...model.planHistory],sequence:model.sequence+1,notices:[{id:model.sequence,recipient:"Contractor",element:"",text:`Consultant published oversight plan v${version}: ${reason.trim()}. Current holds unchanged.`,at,read:false},...model.notices]};
+ return {...model,version,plan:plan.map(g=>({rule:g.rule,hours:g.hours,version})),planHistory:[`${at} · Version ${version} · Consultant authorization${by?` by ${by}`:""}: ${reason.trim()}. Subsequent stage starts only; existing checks and holds retained.`,...model.planHistory],sequence:model.sequence+1,notices:[{id:model.sequence,recipient:"Contractor",element:"",type:"other",text:`Consultant published oversight plan v${version}: ${reason.trim()}. Current holds unchanged.`,at,read:false},...model.notices]};
 }
 export function proposePlan(model:Model,plan:Gate[],reason:string,role:Role,at:string,by?:string):Model {
  if(role!=="Contractor")throw new Error("Change requests are submitted by the contractor.");
  validatePlan(plan,reason);
  if(model.proposals.some(p=>p.status==="Pending"))throw new Error("A change request is already awaiting consultant decision.");
- return {...model,sequence:model.sequence+2,proposals:[{id:model.sequence,plan:plan.map(g=>({...g})),baseVersion:model.version,reason:reason.trim(),at,by,status:"Pending"},...model.proposals],notices:[{id:model.sequence+1,recipient:"Consultant",element:"",text:`Contractor requests an oversight change: ${reason.trim()}`,at,read:false},...model.notices]};
+ return {...model,sequence:model.sequence+2,proposals:[{id:model.sequence,plan:plan.map(g=>({...g})),baseVersion:model.version,reason:reason.trim(),at,by,status:"Pending"},...model.proposals],notices:[{id:model.sequence+1,recipient:"Consultant",element:"",type:"other",text:`Contractor requests an oversight change: ${reason.trim()}`,at,read:false},...model.notices]};
 }
 export function decideProposal(model:Model,id:number,approve:boolean,reason:string,role:Role,at:string,by?:string):Model {
  if(role!=="Consultant")throw new Error("Only the consultant can decide an oversight change request.");
@@ -145,7 +157,7 @@ export function decideProposal(model:Model,id:number,approve:boolean,reason:stri
  if(!reason.trim())throw new Error("Record the consultant decision reason.");
  if(approve&&proposal.baseVersion!==model.version)throw new Error("The plan changed since this request. Reject it and ask for a new request against the current version.");
  const next=approve?revisePlan(model,proposal.plan,`Contractor request: ${proposal.reason}. Decision: ${reason}`,role,at,by):model;
- return {...next,sequence:next.sequence+1,proposals:next.proposals.map(p=>p.id===id?{...p,status:approve?"Approved":"Rejected",decision:reason.trim(),decidedAt:at,decidedBy:by}:p),notices:[{id:next.sequence,recipient:"Contractor",element:"",text:`Oversight change request ${approve?"approved":"rejected"}: ${reason.trim()}`,at,read:false},...next.notices]};
+ return {...next,sequence:next.sequence+1,proposals:next.proposals.map(p=>p.id===id?{...p,status:approve?"Approved":"Rejected",decision:reason.trim(),decidedAt:at,decidedBy:by}:p),notices:[{id:next.sequence,recipient:"Contractor",element:"",type:"other",text:`Oversight change request ${approve?"approved":"rejected"}: ${reason.trim()}`,at,read:false},...next.notices]};
 }
 
 export function decideReview(model:Model,id:number,accept:boolean,reason:string,role:Role,at:string,by?:string):Model {
@@ -159,7 +171,7 @@ export function decideReview(model:Model,id:number,accept:boolean,reason:string,
  else if(current.stage===review.stage&&current.evidenceVersion===review.evidenceVersion&&current.gate.rule==="Consultant review"&&!current.consultantHold&&!current.contractorHold&&current.submitted&&current.contractorPassed)next=transition(model,{id:review.element,type:"pass",role,by,text:reason,at});
  else {
   const event:Event={id:model.sequence,at,role,by,stage:review.stage,kind:"Decision",text:`Earlier-stage evidence review accepted — ${reason}. Current-stage approval unchanged.`};
-  next={...model,elements:model.elements.map(e=>e.id===review.element?{...e,events:[...e.events,event]}:e),sequence:model.sequence+2,notices:[{id:model.sequence+1,element:review.element,recipient:"Contractor",at,read:false,text:`${stages[review.stage]} review accepted: ${reason}`},...model.notices]};
+  next={...model,elements:model.elements.map(e=>e.id===review.element?{...e,events:[...e.events,event]}:e),sequence:model.sequence+2,notices:[{id:model.sequence+1,element:review.element,recipient:"Contractor",at,read:false,type:"other",text:`${stages[review.stage]} review accepted: ${reason}`},...model.notices]};
  }
  return {...next,reviews:next.reviews.map(r=>r.id===id?{...r,status:accept?"Accepted":"Full-Stop",decision:reason.trim()}:r)};
 }

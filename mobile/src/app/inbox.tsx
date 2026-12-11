@@ -6,6 +6,14 @@ import { getElement } from "../lib/db";
 import { getInbox, markInboxRead, OfflineError } from "../lib/sync";
 import type { Inbox, InboxNotice } from "../lib/types";
 
+// Only what needs attention is coloured, with the word shown too: red for a Full-Stop or
+// hold point, amber for a question. Everything else stays plain.
+const kinds: Record<string, { label: string; color: string; bg: string }> = {
+  stop: { label: "Full-Stop", color: "#b42318", bg: "#fdecea" },
+  hold: { label: "Hold point", color: "#b42318", bg: "#fdecea" },
+  question: { label: "Question", color: "#8a5a00", bg: "#fff4e0" },
+};
+
 // Notifications for your role, the same list as the website's inbox.
 // Tapping one marks it read and opens its element.
 export default function InboxScreen() {
@@ -102,10 +110,14 @@ export default function InboxScreen() {
           <Pressable
             accessibilityRole="button"
             onPress={() => open(n)}
-            style={({ pressed }) => ({ flexDirection: "row", gap: 12, paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: colors.border, opacity: pressed ? 0.7 : 1 })}
+            style={({ pressed }) => {
+              const k = kinds[n.type ?? ""];
+              return { flexDirection: "row", gap: 12, paddingVertical: 14, paddingHorizontal: k ? 12 : 0, borderBottomWidth: 1, borderBottomColor: colors.border, borderLeftWidth: k ? 5 : 0, borderLeftColor: k?.color, backgroundColor: k && !n.read ? k.bg : undefined, opacity: pressed ? 0.7 : 1 };
+            }}
           >
-            <View style={{ width: 10, paddingTop: 7 }}>{!n.read ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: colors.blue }} /> : null}</View>
+            <View style={{ width: 10, paddingTop: 7 }}>{!n.read ? <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: kinds[n.type ?? ""]?.color ?? colors.blue }} /> : null}</View>
             <View style={{ flex: 1 }}>
+              {kinds[n.type ?? ""] ? <Text style={{ fontSize: 13, fontWeight: "700", color: kinds[n.type ?? ""].color, marginBottom: 2 }}>{kinds[n.type ?? ""].label}</Text> : null}
               <Text style={{ fontSize: 13, color: colors.muted }}>
                 {n.element ? `${n.element}${n.elementName ? ` · ${n.elementName}` : ""} · ` : "Oversight plan · "}
                 {formatDate(n.at)}
