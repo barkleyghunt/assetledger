@@ -3,7 +3,7 @@
 // that resulted. The current state is read from the latest saved row, so a later
 // change to the rules or the starting data cannot make existing history unreadable.
 // The role always comes from the signed-in account, never from the browser.
-import { actionTypes, createModel, decideProposal, decideReview, proposePlan, revisePlan, transition } from "./workflow-model.ts";
+import { actionTypes, addElement, createModel, decideProposal, decideReview, proposePlan, revisePlan, transition } from "./workflow-model.ts";
 import type { Gate, Model, Role, Rule } from "./workflow-model.ts";
 
 export type Op =
@@ -12,7 +12,8 @@ export type Op =
   | { op: "revisePlan"; plan: Gate[]; reason: string }
   | { op: "proposePlan"; plan: Gate[]; reason: string }
   | { op: "decideProposal"; id: number; approve: boolean; reason: string }
-  | { op: "markRead"; ids: number[] };
+  | { op: "markRead"; ids: number[] }
+  | { op: "addElement"; id: string; name: string; location: string };
 
 export type Actor = { role: Role; by: string; at: string };
 export type StoredOp = Actor & { op: Op };
@@ -62,6 +63,8 @@ export function parseOp(body: unknown): Op {
       return { op: b.op, plan: plan(b.plan), reason: text(b.reason, "reason") };
     case "decideProposal":
       return { op: "decideProposal", id: int(b.id, "id"), approve: bool(b.approve, "approve"), reason: text(b.reason, "reason") };
+    case "addElement":
+      return { op: "addElement", id: text(b.id, "id", 40), name: text(b.name, "name", 120), location: text(b.location ?? "", "location", 120) };
     case "markRead":
       if (!Array.isArray(b.ids) || b.ids.length > 1000) throw new Error("ids must be a list.");
       return { op: "markRead", ids: b.ids.map((id) => int(id, "id")) };
@@ -83,6 +86,8 @@ export function applyOp(model: Model, op: Op, { role, by, at }: Actor): Model {
       return proposePlan(model, op.plan, op.reason, role, at, by);
     case "decideProposal":
       return decideProposal(model, op.id, op.approve, op.reason, role, at, by);
+    case "addElement":
+      return addElement(model, { id: op.id, name: op.name, location: op.location }, role, at, by);
     case "markRead": {
       // Each role can only mark its own notifications as read.
       const ids = new Set(op.ids);

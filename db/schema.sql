@@ -187,6 +187,17 @@ CREATE TABLE IF NOT EXISTS project_settings (
   updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- Where each element sits on its area's drawing (fractions of the drawing, 0–1). Layout, so it can be moved.
+CREATE TABLE IF NOT EXISTS element_positions (
+  element_id   TEXT        PRIMARY KEY,
+  area_code    TEXT        NOT NULL REFERENCES project_areas (code) ON DELETE CASCADE,
+  x            REAL        NOT NULL CHECK (x >= 0 AND x <= 1),
+  y            REAL        NOT NULL CHECK (y >= 0 AND y <= 1),
+  updated_by   TEXT        NOT NULL,
+  role         TEXT        NOT NULL CHECK (role IN ('Contractor', 'Consultant')),
+  updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 -- History is append-only: refuse any UPDATE, DELETE or TRUNCATE on the history tables.
 -- The database owner can still remove these triggers. For a stronger guarantee,
 -- connect the app with a database role that is not the owner (see README).
