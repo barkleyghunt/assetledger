@@ -3,7 +3,7 @@
 // that resulted. The current state is read from the latest saved row, so a later
 // change to the rules or the starting data cannot make existing history unreadable.
 // The role always comes from the signed-in account, never from the browser.
-import { actionTypes, addElement, addElements, closeFlag, createModel, raiseFlag, decideProposal, decideReview, proposePlan, revisePlan, transition } from "./workflow-model.ts";
+import { actionTypes, addElement, addElements, closeFlag, confirmScope, setScope, createModel, raiseFlag, decideProposal, decideReview, proposePlan, revisePlan, transition } from "./workflow-model.ts";
 import type { Gate, Model, Role, Rule } from "./workflow-model.ts";
 
 export type Op =
@@ -16,7 +16,9 @@ export type Op =
   | { op: "addElement"; id: string; name: string; location: string }
   | { op: "addElements"; elements: { id: string; name: string; location: string }[] }
   | { op: "raiseFlag"; on: string; box: { x: number; y: number; w: number; h: number }; text: string }
-  | { op: "closeFlag"; id: number; note: string };
+  | { op: "closeFlag"; id: number; note: string }
+  | { op: "setScope"; id: string; lines: { topic: string; requirement: string; ref: string }[]; note: string; aiAssisted: boolean }
+  | { op: "confirmScope"; id: string };
 
 export type Actor = { role: Role; by: string; at: string };
 export type StoredOp = Actor & { op: Op };
@@ -74,6 +76,14 @@ export function parseOp(body: unknown): Op {
       };
       return { op: "raiseFlag", on: text(b.on, "on", 13).toUpperCase(), box: { x: num(box.x, "x"), y: num(box.y, "y"), w: num(box.w, "w"), h: num(box.h, "h") }, text: text(b.text, "text") };
     }
+    case "setScope":
+      if (!Array.isArray(b.lines) || b.lines.length > 40) throw new Error("lines must be a list of up to 40.");
+      return { op: "setScope", id: text(b.id, "id", 40), note: text(b.note ?? "", "note"), aiAssisted: b.aiAssisted === true, lines: b.lines.map((l) => {
+        const x = (l ?? {}) as Record<string, unknown>;
+        return { topic: text(x.topic ?? "", "topic", 80), requirement: text(x.requirement, "requirement", 600), ref: text(x.ref ?? "", "ref", 120) };
+      }) };
+    case "confirmScope":
+      return { op: "confirmScope", id: text(b.id, "id", 40) };
     case "closeFlag":
       return { op: "closeFlag", id: int(b.id, "id"), note: text(b.note, "note") };
     case "addElements":
@@ -107,6 +117,10 @@ export function applyOp(model: Model, op: Op, { role, by, at }: Actor): Model {
       return decideProposal(model, op.id, op.approve, op.reason, role, at, by);
     case "raiseFlag":
       return raiseFlag(model, { on: op.on, box: op.box, text: op.text }, role, at, by);
+    case "setScope":
+      return setScope(model, op.id, { lines: op.lines, note: op.note, aiAssisted: op.aiAssisted }, role, at, by);
+    case "confirmScope":
+      return confirmScope(model, op.id, role, at, by);
     case "closeFlag":
       return closeFlag(model, op.id, op.note, role, at, by);
     case "addElements":

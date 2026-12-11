@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import type { DocumentKind, ProjectDocument } from "@/lib/documents";
+import AiSettings from "./ai-settings";
 import "./documents.css";
 
 type Doc = ProjectDocument & { current: boolean };
@@ -108,6 +109,7 @@ export default function DocumentsPage() {
     </form>
 
     {message && <p role="status" style={{ marginTop: 16, fontWeight: 600 }}>{message}</p>}
+    <AiSettings />
 
     {superseded > 0 && <p style={{ marginTop: 24 }}><label><input type="checkbox" checked={showOld} onChange={(e) => setShowOld(e.target.checked)} style={{ minHeight: 0 }} /> Show superseded revisions ({superseded})</label></p>}
     {(Object.keys(kindNames) as DocumentKind[]).map((k) => {
