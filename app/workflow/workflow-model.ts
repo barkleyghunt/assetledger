@@ -215,3 +215,10 @@ export function closeFlag(model:Model,id:number,note:string,role:Role,at:string,
  const where=f.on==="PLAN"?"Key plan":`Area ${f.on}`;
  return {...model,sequence:model.sequence+1,flags:(model.flags??[]).map(x=>x.id===id?{...x,status:"Closed",closedBy:by,closedRole:role,closedAt:at,closeNote:note.trim()}:x),notices:[{id:model.sequence,recipient:f.role,element:"",type:"other",text:`${where} · Flag closed by ${role.toLowerCase()} — ${note.trim()}`,at,read:false},...model.notices]};
 }
+
+// Registers several elements in one change (e.g. panels read from a drawing). All or nothing.
+export function addElements(model:Model,elements:{id:string;name:string;location:string}[],role:Role,at:string,by?:string):Model {
+ if(!elements.length)throw new Error("Choose at least one element.");
+ if(elements.length>500)throw new Error("Register up to 500 elements at a time.");
+ return elements.reduce((m,e)=>addElement(m,e,role,at,by),model);
+}

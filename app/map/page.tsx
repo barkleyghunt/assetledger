@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
 import DrawingView from "@/components/drawing-view";
+import CropPicker from "./crop-picker";
+import { rotation } from "@/lib/crop";
 import type { Area, AreaKind, Box } from "@/lib/areas";
 import type { ProjectDocument } from "@/lib/documents";
 import "./map.css";
@@ -153,6 +155,13 @@ export default function MapPage() {
         </label>
         <label>Page<input type="number" min={1} value={editing.page} onChange={(e) => setEditing({ ...editing, page: Math.max(1, Number(e.target.value) || 1) })} style={{ width: 90 }} /></label>
       </div>
+      {editing.documentId && (() => {
+        const d = docs.find((x) => x.id === editing.documentId);
+        return d ? <details className="map-crop" open={!!editing.crop}>
+          <summary><strong>Part of the sheet</strong> <span className="muted">({editing.crop ? "cropped" : "whole sheet"}{editing.rotate ? `, turned ${editing.rotate}°` : ""})</span></summary>
+          <CropPicker documentId={d.id} fileName={d.fileName} page={editing.page} crop={editing.crop ?? null} rotate={rotation(editing.rotate)} onChange={(crop, rotate) => setEditing({ ...editing, crop, rotate })} />
+        </details> : null;
+      })()}
       <p className="muted" style={{ fontSize: 14 }}>The code is the first part of element numbers here, e.g. {editing.code || "S"}-WN-03.</p>
       <div className="map-row">
         <button className="map-btn" disabled={busy || !editing.code || !editing.name.trim()}>Save area</button>

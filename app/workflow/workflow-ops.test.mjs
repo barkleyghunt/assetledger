@@ -129,3 +129,13 @@ test("flags: only the consultant closes the consultant's; flags never change ele
     assert.throws(() => parseOp(bad), Error, JSON.stringify(bad));
   }
 });
+
+test("several elements can be registered in one change, all or nothing", () => {
+  const actor = { role: "Contractor", by: "Pat", at: "t" };
+  const op = parseOp({ op: "addElements", elements: [{ id: "S01", name: "Panel S01 · detail 2/HS-8", location: "South elevation" }, { id: "S02", name: "Panel S02", location: "South elevation" }] });
+  const m = applyOp(createModel(), op, actor);
+  assert.deepEqual(m.elements.slice(-2).map((e) => e.id), ["S01", "S02"]);
+  assert.throws(() => applyOp(m, parseOp({ op: "addElements", elements: [{ id: "S03", name: "x" }, { id: "S01", name: "x" }] }), actor), /never reused/);
+  assert.throws(() => parseOp({ op: "addElements", elements: "S01" }), /list/);
+  assert.throws(() => applyOp(m, parseOp({ op: "addElements", elements: [] }), actor), /at least one/);
+});

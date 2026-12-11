@@ -43,7 +43,7 @@ test('points off the drawing, bad IDs and unknown areas are refused', async () =
 
 test("only existing elements are placed; a contractor can't move what the consultant placed", async () => {
   assert.equal((await route({ answer: areaExists }).POST(post({ elementId: 'S-WN-99', areaCode: 'S', x: 0.2, y: 0.5 }))).status, 404);
-  const placedByConsultant = (t) => (/FROM project_areas/.test(t) ? [{}] : /FROM element_positions/.test(t) ? [{ role: 'Consultant' }] : []);
+  const placedByConsultant = (t) => (/FROM project_areas/.test(t) ? [{}] : /FROM element_positions/.test(t) ? [{ id: 'GY-192', role: 'Consultant' }] : []);
   assert.equal((await route({ answer: placedByConsultant }).POST(post({ elementId: 'GY-192', areaCode: 'S', x: 0.2, y: 0.5 }))).status, 403);
   const dana = { userId: 'u2', name: 'Dana', role: 'Consultant' };
   assert.equal((await route({ who: dana, answer: placedByConsultant }).POST(post({ elementId: 'GY-192', areaCode: 'S', x: 0.2, y: 0.5 }))).status, 200);
@@ -55,4 +55,15 @@ test('positions can be read for one area; a bad area code is refused', async () 
   assert.equal(body.positions[0].elementId, 'GY-192');
   assert.ok(r.sql[0].values.includes('S'));
   assert.equal((await route().GET(new Request('https://x.test/api/positions?area=S-WN-01'))).status, 400);
+});
+
+test('many elements can be placed at once; one unknown element stops the lot', async () => {
+  const r = route({ answer: areaExists });
+  const ok = await r.POST(post({ areaCode: 'S', placements: [{ elementId: 'GY-192', x: 0.1, y: 0.2 }, { elementId: 'JW-582', x: 0.3, y: 0.4 }] }));
+  assert.equal(ok.status, 200);
+  assert.equal(r.sql.filter((s) => /INSERT INTO element_positions/.test(s.text)).length, 2);
+  const bad = route({ answer: areaExists });
+  assert.equal((await bad.POST(post({ areaCode: 'S', placements: [{ elementId: 'GY-192', x: 0.1, y: 0.2 }, { elementId: 'NOPE-1', x: 0.3, y: 0.4 }] }))).status, 404);
+  assert.ok(!bad.sql.some((s) => /INSERT/.test(s.text)));
+  assert.equal((await route({ answer: areaExists }).POST(post({ areaCode: 'S', placements: [] }))).status, 400);
 });

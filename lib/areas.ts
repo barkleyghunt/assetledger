@@ -2,7 +2,7 @@
 export const areaKinds = ["elevation", "roof", "floor", "zone", "site"] as const;
 export type AreaKind = (typeof areaKinds)[number];
 export type Box = { x: number; y: number; w: number; h: number }; // fractions of the key plan, 0–1
-export type Area = { code: string; name: string; kind: AreaKind; box: Box | null; documentId: string | null; page: number };
+export type Area = { code: string; name: string; kind: AreaKind; box: Box | null; documentId: string | null; page: number; crop?: Box | null; rotate?: 0 | 90 | 180 | 270 };
 
 export class AreaInputError extends Error {}
 
@@ -33,5 +33,7 @@ export function areaInput(b: Record<string, unknown>): Area {
   const page = b.page == null ? 1 : Number(b.page);
   if (!Number.isInteger(page) || page < 1 || page > 2000) throw new AreaInputError("Page must be a whole number from 1.");
   const documentId = typeof b.documentId === "string" && b.documentId ? b.documentId : null;
-  return { code: areaCode(b.code), name, kind, box: areaBox(b.box), documentId, page };
+  const rotate = b.rotate == null ? 0 : Number(b.rotate);
+  if (rotate !== 0 && rotate !== 90 && rotate !== 180 && rotate !== 270) throw new AreaInputError("Turn must be 0, 90, 180 or 270 degrees.");
+  return { code: areaCode(b.code), name, kind, box: areaBox(b.box), documentId, page, crop: areaBox(b.crop), rotate };
 }

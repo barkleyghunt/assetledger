@@ -179,6 +179,9 @@ CREATE TABLE IF NOT EXISTS project_areas (
   role         TEXT        NOT NULL CHECK (role IN ('Contractor', 'Consultant')),
   updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
+-- Crop views: the part of the sheet that shows this area, and a turn for drawings set sideways.
+ALTER TABLE project_areas ADD COLUMN IF NOT EXISTS crop JSONB;
+ALTER TABLE project_areas ADD COLUMN IF NOT EXISTS rotate INTEGER NOT NULL DEFAULT 0;
 CREATE TABLE IF NOT EXISTS project_settings (
   key          TEXT        PRIMARY KEY,
   value        JSONB       NOT NULL,
@@ -187,7 +190,8 @@ CREATE TABLE IF NOT EXISTS project_settings (
   updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- Where each element sits on its area's drawing (fractions of the drawing, 0–1). Layout, so it can be moved.
+-- Where each element sits on its area's sheet (fractions of the whole sheet, 0–1, so a new crop
+-- never moves it). Layout, so it can be moved.
 CREATE TABLE IF NOT EXISTS element_positions (
   element_id   TEXT        PRIMARY KEY,
   area_code    TEXT        NOT NULL REFERENCES project_areas (code),

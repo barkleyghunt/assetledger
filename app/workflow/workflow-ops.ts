@@ -3,7 +3,7 @@
 // that resulted. The current state is read from the latest saved row, so a later
 // change to the rules or the starting data cannot make existing history unreadable.
 // The role always comes from the signed-in account, never from the browser.
-import { actionTypes, addElement, closeFlag, createModel, raiseFlag, decideProposal, decideReview, proposePlan, revisePlan, transition } from "./workflow-model.ts";
+import { actionTypes, addElement, addElements, closeFlag, createModel, raiseFlag, decideProposal, decideReview, proposePlan, revisePlan, transition } from "./workflow-model.ts";
 import type { Gate, Model, Role, Rule } from "./workflow-model.ts";
 
 export type Op =
@@ -14,6 +14,7 @@ export type Op =
   | { op: "decideProposal"; id: number; approve: boolean; reason: string }
   | { op: "markRead"; ids: number[] }
   | { op: "addElement"; id: string; name: string; location: string }
+  | { op: "addElements"; elements: { id: string; name: string; location: string }[] }
   | { op: "raiseFlag"; on: string; box: { x: number; y: number; w: number; h: number }; text: string }
   | { op: "closeFlag"; id: number; note: string };
 
@@ -75,6 +76,12 @@ export function parseOp(body: unknown): Op {
     }
     case "closeFlag":
       return { op: "closeFlag", id: int(b.id, "id"), note: text(b.note, "note") };
+    case "addElements":
+      if (!Array.isArray(b.elements) || b.elements.length > 500) throw new Error("elements must be a list of up to 500.");
+      return { op: "addElements", elements: b.elements.map((e) => {
+        const x = (e ?? {}) as Record<string, unknown>;
+        return { id: text(x.id, "id", 40), name: text(x.name, "name", 120), location: text(x.location ?? "", "location", 120) };
+      }) };
     case "addElement":
       return { op: "addElement", id: text(b.id, "id", 40), name: text(b.name, "name", 120), location: text(b.location ?? "", "location", 120) };
     case "markRead":
@@ -102,6 +109,8 @@ export function applyOp(model: Model, op: Op, { role, by, at }: Actor): Model {
       return raiseFlag(model, { on: op.on, box: op.box, text: op.text }, role, at, by);
     case "closeFlag":
       return closeFlag(model, op.id, op.note, role, at, by);
+    case "addElements":
+      return addElements(model, op.elements, role, at, by);
     case "addElement":
       return addElement(model, { id: op.id, name: op.name, location: op.location }, role, at, by);
     case "markRead": {
