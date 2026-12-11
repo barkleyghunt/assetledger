@@ -166,6 +166,26 @@ CREATE TABLE IF NOT EXISTS element_document_link_removals (
   removed_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
+-- The project map: areas (elevations, roofs, floors, zones), each drawn as a box on the key plan
+-- and linked to the drawing that shows it. Layout settings, so they can be edited.
+CREATE TABLE IF NOT EXISTS project_areas (
+  code         TEXT        PRIMARY KEY,
+  name         TEXT        NOT NULL,
+  kind         TEXT        NOT NULL CHECK (kind IN ('elevation', 'roof', 'floor', 'zone', 'site')),
+  box          JSONB,
+  document_id  TEXT        REFERENCES project_documents (id),
+  page         INTEGER     NOT NULL DEFAULT 1 CHECK (page >= 1),
+  updated_by   TEXT        NOT NULL,
+  role         TEXT        NOT NULL CHECK (role IN ('Contractor', 'Consultant')),
+  updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS project_settings (
+  key          TEXT        PRIMARY KEY,
+  value        JSONB       NOT NULL,
+  updated_by   TEXT        NOT NULL,
+  updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
 -- History is append-only: refuse any UPDATE, DELETE or TRUNCATE on the history tables.
 -- The database owner can still remove these triggers. For a stronger guarantee,
 -- connect the app with a database role that is not the owner (see README).

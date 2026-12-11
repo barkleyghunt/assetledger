@@ -130,6 +130,7 @@ The workflow screen and the events API use the signed-in account's role; there i
 ```sql
 CREATE ROLE asset_ledger_app WITH LOGIN PASSWORD '<strong password>';
 GRANT SELECT, INSERT ON audit_events, workflow_ops, project_documents, element_document_links, element_document_link_removals TO asset_ledger_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON project_areas, project_settings TO asset_ledger_app;
 GRANT SELECT ON user_roles TO asset_ledger_app;
 GRANT USAGE ON SEQUENCE audit_events_id_seq TO asset_ledger_app;
 ```
@@ -149,6 +150,10 @@ This is a control for a small invited group. It is not a certified audit or comp
 ```
 
 **Run `npm run migrate` before deploying** (new tables `project_documents`, `element_document_links` and `element_document_link_removals`, all append-only).
+
+### Project map
+
+**Project map** (top of the workflow page) is set up once per project: choose the key plan (a drawing and page), then drag on it to draw a box for each elevation, roof, floor or zone, give it a code (the first part of element numbers, e.g. `S`, `RF`, `L2`) and say which drawing shows it. PDF pages and images are shown in the browser. Tagging elements on those drawings and the live zoomable colour view build on this. **Run `npm run migrate` before deploying** (tables `project_areas` and `project_settings`).
 
 ### Element numbering
 
