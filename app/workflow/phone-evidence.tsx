@@ -1,6 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import dynamic from "next/dynamic";
+
+// three.js is large, so the viewer is only downloaded when someone opens a scan.
+const ScanViewer = dynamic(() => import("./scan-viewer"), { ssr: false, loading: () => <p className="hint">Loading 3D viewer…</p> });
 
 type FileLink = { name: string; url: string | null };
 type Scan = {
@@ -20,6 +24,7 @@ const when = (iso: string) => new Date(iso).toLocaleString("en-CA", { timeZone: 
 
 // Scans and defects sent from the phone app for one element. Read-only: decisions stay in the workflow.
 export default function PhoneEvidence({ elementId }: { elementId: string }) {
+  const [viewing, setViewing] = useState<string | null>(null);
   const [data, setData] = useState<Result | null>(null);
   const [error, setError] = useState("");
 
@@ -68,7 +73,14 @@ export default function PhoneEvidence({ elementId }: { elementId: string }) {
           <span className="hint">{scale}</span>
           {s.measurements.length > 0 && <p>{s.measurements.map((m) => (m.mm == null ? `${m.label} (no value)` : `${m.label} ${Math.round(m.mm)} mm`)).join(" · ")}</p>}
           {s.notes && <p>{s.notes}</p>}
-          {s.files.some((f) => f.url) && <p className="phone-files">{s.files.filter((f) => f.url).map((f) => <a key={f.name} href={f.url!} target="_blank" rel="noreferrer">{f.name}</a>)}</p>}
+          {s.files.some((f) => f.url) && <p className="phone-files">
+            {s.method === "lidar-surface" && s.files.find((f) => f.url && /\.obj$/i.test(f.name)) && <button className="text-button" onClick={() => setViewing(viewing === s.id ? null : s.id)}>{viewing === s.id ? "Hide 3D view" : "View in 3D"}</button>}
+            {s.files.filter((f) => f.url).map((f) => <a key={f.name} href={f.url!} target="_blank" rel={/\.usdz$/i.test(f.name) ? "ar noreferrer" : "noreferrer"}>{/\.usdz$/i.test(f.name) ? `${f.name} (opens in AR on iPhone/iPad)` : f.name}</a>)}
+          </p>}
+          {viewing === s.id && (() => {
+            const obj = s.files.find((f) => f.url && /\.obj$/i.test(f.name));
+            return obj ? <ScanViewer url={obj.url!} refTapeMm={s.refTapeMm} refScanMm={s.refScanMm} onClose={() => setViewing(null)} /> : null;
+          })()}
         </div>
       </article>;
     })}

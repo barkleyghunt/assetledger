@@ -85,18 +85,20 @@ export default function ElementScreen() {
   // The one main action on this screen: choose what to capture.
   const capture = () => {
     const options: { label: string; run: () => void }[] = [
-      ...(lidar ? [{ label: "Surface scan (LiDAR)", run: () => void runLidar("surface") }] : []),
-      ...(room ? [{ label: "Room layout (LiDAR)", run: () => void runLidar("room") }] : []),
+      // Photos work on every phone and come first. LiDAR is an extra, offered only where the phone has it.
       { label: "Photo set", run: () => router.push({ pathname: "/capture/photo-set", params: { elementId: element.id } }) },
       { label: "Record a defect", run: () => router.push({ pathname: "/defect/new", params: { elementId: element.id } }) },
+      ...(lidar ? [{ label: "3D surface scan (optional)", run: () => void runLidar("surface") }] : []),
+      ...(room ? [{ label: "3D room layout (optional)", run: () => void runLidar("room") }] : []),
     ];
+    const tip = "Put a tape or scale bar in shot so sizes can be checked.";
     if (Platform.OS === "ios") {
       ActionSheetIOS.showActionSheetWithOptions(
-        { title: `Capture for ${element.id}`, message: lidar ? undefined : "No LiDAR on this phone. Put a tape or scale bar in shot for photo sets.", options: [...options.map((o) => o.label), "Cancel"], cancelButtonIndex: options.length },
+        { title: `Capture for ${element.id}`, message: tip, options: [...options.map((o) => o.label), "Cancel"], cancelButtonIndex: options.length },
         (i) => options[i]?.run(),
       );
     } else {
-      Alert.alert(`Capture for ${element.id}`, lidar ? undefined : "No LiDAR on this phone. Put a tape or scale bar in shot for photo sets.", [...options.map((o) => ({ text: o.label, onPress: o.run })), { text: "Cancel", style: "cancel" as const }]);
+      Alert.alert(`Capture for ${element.id}`, tip, [...options.map((o) => ({ text: o.label, onPress: o.run })), { text: "Cancel", style: "cancel" as const }]);
     }
   };
 
