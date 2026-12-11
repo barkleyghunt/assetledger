@@ -5,7 +5,7 @@
 //   A suffix marks a piece broken in two: S-ST-B04-C12-03A, 03B.
 // Ordering: on an elevation, left to right as you face it from outside, courses bottom up;
 // inside, clockwise around the room from its entry door; on a roof, by slope, then eaves up.
-// Numbers are never reused.
+// Numbers are never reused: always take the next number from the full list for the project.
 
 export const elementTypes: Record<string, string> = {
   ST: "Stone", BR: "Brick", TC: "Terracotta", CS: "Cast stone", WN: "Window", DR: "Door", RF: "Roofing",
@@ -27,6 +27,7 @@ export function parseNumber(text: string): ElementNumber | null {
 const pad = (n: number) => String(n).padStart(2, "0");
 
 export function formatNumber(n: ElementNumber): string {
+  if ((n.bay == null) !== (n.course == null)) throw new Error("A grid number needs both a bay and a course.");
   const grid = n.bay != null && n.course != null ? `B${pad(n.bay)}-C${pad(n.course)}-` : "";
   return `${n.location}-${n.type}-${grid}${pad(n.number)}${n.suffix}`;
 }

@@ -129,7 +129,7 @@ The workflow screen and the events API use the signed-in account's role; there i
 
 ```sql
 CREATE ROLE asset_ledger_app WITH LOGIN PASSWORD '<strong password>';
-GRANT SELECT, INSERT ON audit_events, workflow_ops TO asset_ledger_app;
+GRANT SELECT, INSERT ON audit_events, workflow_ops, project_documents, element_document_links, element_document_link_removals TO asset_ledger_app;
 GRANT SELECT ON user_roles TO asset_ledger_app;
 GRANT USAGE ON SEQUENCE audit_events_id_seq TO asset_ledger_app;
 ```
@@ -140,7 +140,7 @@ This is a control for a small invited group. It is not a certified audit or comp
 
 ## Drawings and specifications
 
-**Drawings & specs** (top of the workflow page) holds the project set: drawings, specifications, reports and other files (PDF, JPG, PNG, Word, Excel; up to 200 MB each). Files go straight from the browser to file storage; the register records who uploaded what and when. Nothing is ever deleted: a new revision with the same sheet or section number becomes current and the older one is marked superseded. On each element, link the sheets and spec sections that apply (with a detail, e.g. "detail 5" or "§3.4"); a link to a superseded revision is flagged. Links show in the condition report.
+**Drawings & specs** (top of the workflow page) holds the project set: drawings, specifications, reports and other files (PDF, JPG, PNG, Word, Excel; up to 200 MB each). Files go straight from the browser to file storage; the register records who uploaded what and when. Nothing is ever deleted: a new revision with the same sheet or section number becomes current and the older one is marked superseded. Both roles can upload, but only the consultant can upload a new revision of a drawing or specification the consultant issued. Only the person who asked for an upload link can register that file. On each element, link the sheets and spec sections that apply (with a detail, e.g. "detail 5" or "§3.4"); only current revisions can be linked, and a link that later becomes superseded is flagged. Links are append-only: removing one records who removed it and when (a contractor can't remove a link the consultant added). Links show in the condition report. A file whose upload is abandoned, or that is over 200 MB, stays in storage unregistered; an R2 lifecycle rule on the `documents/` prefix can clear these if needed.
 
 **Uploads need PUT in the bucket's CORS rule.** Update the rule in Cloudflare (R2 › `assetledger-scans` › Settings › CORS Policy) to:
 
@@ -148,7 +148,7 @@ This is a control for a small invited group. It is not a certified audit or comp
 [{ "AllowedOrigins": ["https://assetledger-six.vercel.app", "http://localhost:3000"], "AllowedMethods": ["GET", "PUT"], "AllowedHeaders": ["*"], "MaxAgeSeconds": 3600 }]
 ```
 
-**Run `npm run migrate` before deploying** (new tables `project_documents` and `element_document_links`).
+**Run `npm run migrate` before deploying** (new tables `project_documents`, `element_document_links` and `element_document_link_removals`, all append-only).
 
 ### Element numbering
 
