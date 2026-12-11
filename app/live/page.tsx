@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
 import DrawingView from "@/components/drawing-view";
 import ZoomPan from "@/components/zoom-pan";
+import { boxPageToView, boxViewToPage, inView, pageToView, rotation } from "@/lib/crop";
 import type { Area, Box } from "@/lib/areas";
 import { projectTotals, summarise, type LiveElement, type LivePosition } from "@/lib/live";
 import { stages, type Flag } from "@/app/workflow/workflow-model";
@@ -74,6 +75,9 @@ export default function LivePage() {
   const flagsHere = data.flags.filter((f) => f.on === on && (f.status === "Open" || (pick?.kind === "flag" && pick.id === f.id)));
   const drawing = area ? (area.documentId ? { id: area.documentId, page: area.page } : null) : data.keyPlan ? { id: data.keyPlan.documentId, page: data.keyPlan.page } : null;
   const fileName = drawing ? data.files[drawing.id] : undefined;
+  // Areas may show part of a sheet, turned; positions and flags are kept on the whole sheet.
+  const crop = area?.crop ?? null, turn = rotation(area?.rotate);
+  const toView = (b: Box) => boxPageToView(b, crop, turn);
   const ago = checked && now ? Math.max(0, Math.round((now - checked) / 1000)) : null;
   const picked = pick?.kind === "element" ? byId.get(pick.id) : undefined;
   const pickedFlag = pick?.kind === "flag" ? data.flags.find((f) => f.id === pick.id) : undefined;
@@ -132,7 +136,7 @@ export default function LivePage() {
       <div>
         {!drawing || !fileName ? <p className="live-muted" style={{ padding: 20 }}>{area ? "This area has no drawing yet." : "No key plan yet."} Set it up on the <Link href="/map">project map</Link>.</p> :
           <ZoomPan key={`${on}-${drawing.id}-${drawing.page}`}>{(zoom) =>
-            <DrawingView key={`${drawing.id}-${drawing.page}`} documentId={drawing.id} fileName={fileName} page={drawing.page}>
+            <DrawingView key={`${drawing.id}-${drawing.page}-${crop ? Object.values(crop).join(",") : "all"}-${turn}`} documentId={drawing.id} fileName={fileName} page={drawing.page} crop={crop} rotate={turn}>
               {!area && data.areas.filter((a) => a.box).map((a) => {
                 const s = summarise(a.code, data.elements, data.positions, data.flags, role);
                 if ((onlyProblems && s.worst !== "red" && s.worst !== "amber") || (mine && !s.mine)) return null;
@@ -144,16 +148,17 @@ export default function LivePage() {
               })}
               {area && data.positions.filter((p) => p.areaCode === area.code).map((p) => {
                 const e = byId.get(p.elementId);
-                if (!e || !showElement(e)) return null;
+                const v = pageToView(p, crop, turn);
+                if (!e || !showElement(e) || !inView(v)) return null;
                 const size = 16 / zoom;
                 return <span key={p.elementId}>
                   <button className={`live-dot ${e.light} ${e.turn === role ? "mine" : ""}`} aria-label={`${e.id}, ${lightWords[e.light]}`}
-                    style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%`, width: size, height: size, margin: `${-size / 2}px 0 0 ${-size / 2}px`, borderWidth: 2 / zoom }}
+                    style={{ left: `${v.x * 100}%`, top: `${v.y * 100}%`, width: size, height: size, margin: `${-size / 2}px 0 0 ${-size / 2}px`, borderWidth: 2 / zoom }}
                     onClick={() => setPick({ kind: "element", id: e.id })} />
-                  {zoom >= 2 && <span className="live-label" style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%`, fontSize: 11 / zoom, padding: `0 ${3 / zoom}px`, transform: `translate(${10 / zoom}px, -50%)` }}>{e.id}</span>}
+                  {zoom >= 2 && <span className="live-label" style={{ left: `${v.x * 100}%`, top: `${v.y * 100}%`, fontSize: 11 / zoom, padding: `0 ${3 / zoom}px`, transform: `translate(${10 / zoom}px, -50%)` }}>{e.id}</span>}
                 </span>;
               })}
-              {flagsHere.map((f) => <button key={f.id} className={`flag-zone ${f.status === "Closed" ? "closed" : ""}`} style={pct(f.box)} onClick={() => setPick({ kind: "flag", id: f.id })} aria-label={`Flag: ${f.text}`}><span className="tag" style={{ fontSize: 12 / Math.sqrt(zoom) }}>⚑</span></button>)}
+              {flagsHere.map((f) => <button key={f.id} className={`flag-zone ${f.status === "Closed" ? "closed" : ""}`} style={pct(toView(f.box))} onClick={() => setPick({ kind: "flag", id: f.id })} aria-label={`Flag: ${f.text}`}><span className="tag" style={{ fontSize: 12 / Math.sqrt(zoom) }}>⚑</span></button>)}
               {draft && <div className="flag-zone" style={pct(draft)} />}
               {flagging && <div className="draw-layer" aria-label="Drag to mark the area of concern"
                 onPointerDown={(e) => { e.stopPropagation(); e.currentTarget.setPointerCapture(e.pointerId); start.current = point(e); setDraft(null); }}
@@ -170,7 +175,7 @@ export default function LivePage() {
           {!draft ? <p className="live-muted">Drag on the drawing to mark the area. Zoom with scroll or the buttons first if needed.</p> : <>
             <label htmlFor="flag-note"><strong>What&apos;s the concern?</strong></label>
             <textarea id="flag-note" value={note} maxLength={2000} onChange={(e) => setNote(e.target.value)} placeholder="e.g. Cracking in this zone, check before rigging" />
-            <button className="live-btn red" disabled={busy || !note.trim()} onClick={() => void send({ op: "raiseFlag", on, box: draft, text: note }, "Flag raised. The other side has been notified.")}>Raise flag</button>
+            <button className="live-btn red" disabled={busy || !note.trim()} onClick={() => void send({ op: "raiseFlag", on, box: boxViewToPage(draft, crop, turn), text: note }, "Flag raised. The other side has been notified.")}>Raise flag</button>
           </>}
           <button className="live-btn plain" onClick={() => { setFlagging(false); setDraft(null); }}>Cancel</button>
         </> : picked ? <>

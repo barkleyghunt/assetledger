@@ -3,6 +3,9 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react";
 import DrawingView from "@/components/drawing-view";
+import { readSheetText } from "@/components/sheet-text";
+import { inView, pageToView, rotation, viewToPage } from "@/lib/crop";
+import { findLabels, type FoundLabel } from "@/lib/drawing-labels";
 import type { Area } from "@/lib/areas";
 import type { ProjectDocument } from "@/lib/documents";
 import { checkNumbers, elementTypes, nextNumber, parseNumber } from "@/lib/numbering";
@@ -35,6 +38,9 @@ export default function AreaView({ code }: { code: string }) {
   const [selected, setSelected] = useState<string | null>(null);
   const [moving, setMoving] = useState<string | null>(null);
   const [placing, setPlacing] = useState("");
+  // Labels read from the drawing, waiting for review before they're registered.
+  const [found, setFound] = useState<(FoundLabel & { use: boolean })[] | null>(null);
+  const [elementWord, setElementWord] = useState("Panel");
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const layer = useRef<HTMLDivElement>(null);
@@ -56,7 +62,9 @@ export default function AreaView({ code }: { code: string }) {
   if (!data) return <main className="map"><Link href="/map" style={{ color: "#1c1c1e", fontWeight: 600 }}>← Project map</Link><p>{problem || "Loading area…"}</p></main>;
   const { area, doc, model, positions } = data;
   const byId = new Map(model.elements.map((e) => [e.id, e]));
-  const here = positions.filter((p) => byId.has(p.elementId));
+  // Positions are kept on the whole sheet; this area may show only part of it, turned.
+  const crop = area.crop ?? null, turn = rotation(area.rotate);
+  const here = positions.filter((p) => byId.has(p.elementId)).map((p) => ({ ...p, view: pageToView(p, crop, turn) })).filter((p) => inView(p.view));
   const allIds = model.elements.map((e) => e.id);
   const useGrid = gridTypes.has(type);
   const at = { location: area.code, type, bay: useGrid ? grid.bay : null, course: useGrid ? grid.course : null };
@@ -94,8 +102,9 @@ export default function AreaView({ code }: { code: string }) {
   function click(e: MouseEvent<HTMLDivElement>) {
     if (e.target !== layer.current || busy) return;
     const r = layer.current.getBoundingClientRect();
-    const x = Math.round(((e.clientX - r.left) / r.width) * 10000) / 10000;
-    const y = Math.round(((e.clientY - r.top) / r.height) * 10000) / 10000;
+    const onSheet = viewToPage({ x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }, crop, turn);
+    const x = Math.round(onSheet.x * 100000) / 100000;
+    const y = Math.round(onSheet.y * 100000) / 100000;
     const place = (elementId: string) => call("/api/positions", { method: "POST", body: JSON.stringify({ elementId, areaCode: area.code, x, y }) });
     if (moving) {
       const id = moving;
@@ -123,6 +132,35 @@ export default function AreaView({ code }: { code: string }) {
     });
   }
 
+  // Reads the labels printed on this part of the drawing (e.g. panel numbers) for review.
+  async function readLabels() {
+    if (!doc) return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const labels = findLabels(await readSheetText(doc.id, area.page), crop);
+      if (!labels.length) setMessage("No element labels found in this part of the drawing. Scanned drawings have no readable text; tag by hand instead.");
+      const order = (a: FoundLabel, b: FoundLabel) => a.label.localeCompare(b.label, undefined, { numeric: true });
+      setFound([...labels].sort(order).map((l) => ({ ...l, use: !byId.has(l.label) })));
+    } catch {
+      setMessage("This drawing's text couldn't be read.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  // Registers the chosen labels that are new, then places all chosen ones where they're printed.
+  function importLabels() {
+    const chosen = (found ?? []).filter((f) => f.use);
+    const fresh = chosen.filter((f) => !byId.has(f.label));
+    void run(async () => {
+      if (fresh.length) {
+        await call("/api/workflow", { method: "POST", body: JSON.stringify({ seq: data!.seq, op: { op: "addElements", elements: fresh.map((f) => ({ id: f.label, name: `${elementWord} ${f.label}${f.detail ? ` · detail ${f.detail}` : ""}`, location: area.name })) } }) });
+      }
+      await call("/api/positions", { method: "POST", body: JSON.stringify({ areaCode: area.code, placements: chosen.map((f) => ({ elementId: f.label, x: Math.round(f.x * 100000) / 100000, y: Math.round(f.y * 100000) / 100000 })) }) });
+      setFound(null);
+      return `${fresh.length} registered and ${chosen.length} placed from the drawing.`;
+    });
+  }
   return <main className="map map-wide">
     <Link href="/map" style={{ color: "#1c1c1e", fontWeight: 600 }}>← Project map</Link>
     <h1>{area.code} · {area.name}</h1>
@@ -130,14 +168,14 @@ export default function AreaView({ code }: { code: string }) {
 
     <div className="area-layout" style={{ marginTop: 16 }}>
       <div className="map-plan" style={{ marginTop: 0 }}>
-        {doc ? <DrawingView key={`${doc.id}-${area.page}`} documentId={doc.id} fileName={doc.fileName} page={area.page}>
+        {doc ? <DrawingView key={`${doc.id}-${area.page}-${crop ? Object.values(crop).join(",") : "all"}-${turn}`} documentId={doc.id} fileName={doc.fileName} page={area.page} crop={crop} rotate={turn}>
           <div ref={layer} className={`area-layer ${mode === "tag" || moving ? "tagging" : ""}`} onClick={click} role="application" aria-label={mode === "tag" ? "Drawing. Click to tag an element." : "Drawing with elements"}>
             {here.map((p) => {
               const e = byId.get(p.elementId)!;
               return <span key={p.elementId}>
-                <button className={`dot ${e.light} ${selected === e.id ? "selected" : ""}`} style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%` }}
+                <button className={`dot ${e.light} ${selected === e.id ? "selected" : ""}`} style={{ left: `${p.view.x * 100}%`, top: `${p.view.y * 100}%` }}
                   aria-label={`${e.id}, ${e.name}, ${lightWords[e.light]}`} onClick={(ev) => { ev.stopPropagation(); setSelected(e.id); setMoving(null); }} />
-                <span className="dot-label" style={{ left: `${p.x * 100}%`, top: `${p.y * 100}%` }}>{e.id}</span>
+                <span className="dot-label" style={{ left: `${p.view.x * 100}%`, top: `${p.view.y * 100}%` }}>{e.id}</span>
               </span>;
             })}
           </div>
@@ -164,6 +202,30 @@ export default function AreaView({ code }: { code: string }) {
             <span className="next-number">{next}</span>
             <p className="muted" style={{ fontSize: 14, margin: 0 }}>Click on the drawing to tag it. Left to right as you face it{useGrid ? ", courses bottom up" : ""}.</p>
           </>}
+          {doc && /\.pdf$/i.test(doc.fileName) && !found && <div className="import-box">
+            <strong>Labels already on the drawing?</strong>
+            <p className="muted" style={{ fontSize: 14, margin: "4px 0 8px" }}>If the drawing numbers each piece (e.g. S08, W310), read them in with their positions instead of tagging by hand.</p>
+            <button className="map-btn plain" disabled={busy} onClick={() => void readLabels()}>Read labels from drawing</button>
+          </div>}
+          {found && found.length > 0 && <div className="import-box">
+            <strong>{found.length} labels found{crop ? " in this crop" : ""}</strong>
+            <p className="muted" style={{ fontSize: 14, margin: "4px 0" }}>Check the list. Already registered ones are only placed. Repeats elsewhere on the sheet are ignored.</p>
+            <label>Describe them as<input value={elementWord} maxLength={40} onChange={(e) => setElementWord(e.target.value)} placeholder="Panel" /></label>
+            <div className="map-row" style={{ margin: "6px 0" }}>
+              <button type="button" className="text-button" onClick={() => setFound(found.map((f) => ({ ...f, use: true })))}>All</button>
+              <button type="button" className="text-button" onClick={() => setFound(found.map((f) => ({ ...f, use: false })))}>None</button>
+            </div>
+            <ul className="import-list">{found.map((f, i) => <li key={f.label}>
+              <label style={{ flexDirection: "row", alignItems: "center", fontWeight: 400 }}>
+                <input type="checkbox" checked={f.use} onChange={(e) => setFound(found.map((x, j) => (j === i ? { ...x, use: e.target.checked } : x)))} style={{ minHeight: 0 }} />
+                <strong>{f.label}</strong>{f.detail && <span className="muted"> · detail {f.detail}</span>}{byId.has(f.label) && <span className="muted"> · registered</span>}
+              </label>
+            </li>)}</ul>
+            <div className="map-row">
+              <button className="map-btn" disabled={busy || !found.some((f) => f.use) || !elementWord.trim()} onClick={importLabels}>Register and place {found.filter((f) => f.use).length}</button>
+              <button className="map-btn plain" onClick={() => setFound(null)}>Cancel</button>
+            </div>
+          </div>}
           {unplaced.length > 0 && <label>Or place an existing element
             <select value={placing} onChange={(e) => setPlacing(e.target.value)}>
               <option value="">Choose…</option>

@@ -26,7 +26,7 @@ export async function GET() {
   try {
     const sql = getSql();
     const plan = (await sql`SELECT value FROM project_settings WHERE key = 'key_plan'`) as { value: { documentId: string; page: number } }[];
-    const areas = (await sql`SELECT code, name, kind, box, document_id AS "documentId", page, role FROM project_areas ORDER BY kind, code`) as (Area & { role: string })[];
+    const areas = (await sql`SELECT code, name, kind, box, document_id AS "documentId", page, crop, rotate, role FROM project_areas ORDER BY kind, code`) as (Area & { role: string })[];
     return Response.json({ keyPlan: plan[0]?.value ?? null, areas });
   } catch (error) {
     return failed(error);
@@ -58,10 +58,11 @@ export async function POST(request: Request) {
     const a = areaInput((b.area ?? {}) as Record<string, unknown>);
     if (!(await exists(a.documentId))) return Response.json({ error: "Document not found." }, { status: 404 });
     const box = a.box ? JSON.stringify(a.box) : null;
+    const crop = a.crop ? JSON.stringify(a.crop) : null;
     if (b.create === true) {
       const added = (await sql`
-        INSERT INTO project_areas (code, name, kind, box, document_id, page, updated_by, role)
-        VALUES (${a.code}, ${a.name}, ${a.kind}, ${box}::jsonb, ${a.documentId}, ${a.page}, ${who.name}, ${who.role})
+        INSERT INTO project_areas (code, name, kind, box, document_id, page, crop, rotate, updated_by, role)
+        VALUES (${a.code}, ${a.name}, ${a.kind}, ${box}::jsonb, ${a.documentId}, ${a.page}, ${crop}::jsonb, ${a.rotate ?? 0}, ${who.name}, ${who.role})
         ON CONFLICT (code) DO NOTHING RETURNING code`) as unknown[];
       if (!added.length) return Response.json({ error: `There is already an area ${a.code}. Click it on the plan to change it, or use another code.` }, { status: 409 });
       return Response.json({ area: a }, { status: 201 });
@@ -70,7 +71,7 @@ export async function POST(request: Request) {
     if (!now.length) return Response.json({ error: "Area not found." }, { status: 404 });
     if (who.role === "Contractor" && now[0].role === "Consultant") return consultantOnly(`area ${a.code}`);
     await sql`
-      UPDATE project_areas SET name = ${a.name}, kind = ${a.kind}, box = ${box}::jsonb, document_id = ${a.documentId}, page = ${a.page},
+      UPDATE project_areas SET name = ${a.name}, kind = ${a.kind}, box = ${box}::jsonb, document_id = ${a.documentId}, page = ${a.page}, crop = ${crop}::jsonb, rotate = ${a.rotate ?? 0},
         updated_by = ${who.name}, role = ${who.role}, updated_at = now()
       WHERE code = ${a.code}`;
     return Response.json({ area: a });
