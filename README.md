@@ -170,9 +170,9 @@ Routes:
 
 Repeat syncs are safe. A scan's files and capture details are fixed once received; only its scale check, measurements and notes can be updated, and each update is logged. A defect already received is not changed. Uploads never record consultant decisions; those come only through `/api/device/workflow`, under the signed-in person's role.
 
-Not built yet: a 3D model viewer on the web, photo-set processing into 3D models, and checking that uploaded files exist before a scan is recorded.
+Not built yet: photo-set processing into 3D models, and checking that uploaded files exist before a scan is recorded.
 
-`npm test` includes checks that storage paths are built only from safe IDs and file names, that phone statuses follow the workflow's turn rules, and that phone connect codes are stored only as hashes, are only accepted while unused and unexpired (checked on the query; there is no database-backed test yet), and reach only your own phones; that phone sign-in checks the password only with Neon Auth, slows down repeated wrong passwords, and stores only token hashes; that error replies are shown readably on the phone; and that the phone's stage actions follow the workflow's own rules and are saved as the token's owner.
+`npm test` includes checks that storage paths are built only from safe IDs and file names, that phone statuses follow the workflow's turn rules, and that phone connect codes are stored only as hashes, are only accepted while unused and unexpired (checked on the query; there is no database-backed test yet), and reach only your own phones; that phone sign-in checks the password only with Neon Auth, slows down repeated wrong passwords, and stores only token hashes; that error replies are shown readably on the phone; that the phone's stage actions follow the workflow's own rules and are saved as the token's owner; and that a scan's size in the 3D viewer is worked out in mm, with the scale check applied.
 
 ## Set or reset an account password
 

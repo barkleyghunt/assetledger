@@ -5,6 +5,7 @@ import { scanSize, type ScanSize } from "@/lib/scan-size";
 
 // A 3D view of one LiDAR surface scan (OBJ), loaded only when someone opens it.
 // Drag to turn, scroll or pinch to zoom, right-drag or two fingers to move.
+// The parent keys it by file URL, so a new link starts a fresh viewer.
 export default function ScanViewer({ url, refTapeMm, refScanMm, onClose }: { url: string; refTapeMm: number | null; refScanMm: number | null; onClose: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const reset = useRef<() => void>(() => {});
@@ -15,6 +16,11 @@ export default function ScanViewer({ url, refTapeMm, refScanMm, onClose }: { url
   useEffect(() => {
     let stopped = false;
     let cleanup = () => {};
+    const fail = (message: string) => {
+      if (stopped) return;
+      setProblem(message);
+      setState("error");
+    };
     (async () => {
       let text: string;
       try {
@@ -22,14 +28,13 @@ export default function ScanViewer({ url, refTapeMm, refScanMm, onClose }: { url
         if (!res.ok) throw new Error(`File storage answered ${res.status}.`);
         text = await res.text();
       } catch (error) {
-        if (stopped) return;
-        // A blocked cross-site request shows up as a TypeError with no status.
-        setProblem(error instanceof TypeError
+        // A request the storage blocks (no CORS rule) shows up as a TypeError with no status.
+        fail(error instanceof TypeError
           ? "The browser could not fetch the scan. File storage needs to allow this site (see README: file storage, CORS)."
           : (error as Error).message);
-        setState("error");
         return;
       }
+      try {
       const THREE = await import("three");
       const { OBJLoader } = await import("three/examples/jsm/loaders/OBJLoader.js");
       const { OrbitControls } = await import("three/examples/jsm/controls/OrbitControls.js");
@@ -96,6 +101,9 @@ export default function ScanViewer({ url, refTapeMm, refScanMm, onClose }: { url
         renderer.dispose();
         renderer.domElement.remove();
       };
+      } catch {
+        fail("This scan could not be shown (the file may be damaged, or this browser can't show 3D). The download link still works.");
+      }
     })();
     return () => {
       stopped = true;
@@ -103,10 +111,16 @@ export default function ScanViewer({ url, refTapeMm, refScanMm, onClose }: { url
     };
   }, [url, refTapeMm, refScanMm]);
 
-  return <div className="scan-viewer" role="dialog" aria-label="3D scan">
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  return <section className="scan-viewer" aria-label="3D scan">
     <div className="scan-viewer-bar">
       <strong>3D scan</strong>
-      {size && <span>{size.widthMm} × {size.heightMm} × {size.depthMm} mm (W × H × D){size.corrected ? ", scale-checked" : ", not scale-checked"}</span>}
+      {size && <span>{size.widthMm} × {size.heightMm} × {size.depthMm} mm (W × H × D){size.corrected ? ", approx., scale-checked" : ", approx."}</span>}
       <span className="scan-viewer-actions">
         <button className="text-button" disabled={state !== "ready"} onClick={() => reset.current()}>Reset view</button>
         <button className="text-button" onClick={onClose}>Close</button>
@@ -116,6 +130,6 @@ export default function ScanViewer({ url, refTapeMm, refScanMm, onClose }: { url
       {state === "loading" && <p className="hint">Loading scan…</p>}
       {state === "error" && <p className="hint">{problem}</p>}
     </div>
-    {state === "ready" && <p className="hint">Drag to turn · scroll to zoom · right-drag to move. Size is the overall box around everything scanned.</p>}
-  </div>;
+    {state === "ready" && <p className="hint">Drag to turn · scroll to zoom · right-drag to move · Esc to close. Size is a rough overall box around everything scanned, along the axes of the scan; measure on the phone for exact distances.</p>}
+  </section>;
 }

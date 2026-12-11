@@ -75,11 +75,11 @@ export default function PhoneEvidence({ elementId }: { elementId: string }) {
           {s.notes && <p>{s.notes}</p>}
           {s.files.some((f) => f.url) && <p className="phone-files">
             {s.method === "lidar-surface" && s.files.find((f) => f.url && /\.obj$/i.test(f.name)) && <button className="text-button" onClick={() => setViewing(viewing === s.id ? null : s.id)}>{viewing === s.id ? "Hide 3D view" : "View in 3D"}</button>}
-            {s.files.filter((f) => f.url).map((f) => <a key={f.name} href={f.url!} target="_blank" rel={/\.usdz$/i.test(f.name) ? "ar noreferrer" : "noreferrer"}>{/\.usdz$/i.test(f.name) ? `${f.name} (opens in AR on iPhone/iPad)` : f.name}</a>)}
+            {s.files.filter((f) => f.url).map((f) => <a key={f.name} href={f.url!} target="_blank" rel="noreferrer">{/\.usdz$/i.test(f.name) ? `${f.name} (3D room, opens on iPhone, iPad or Mac)` : f.name}</a>)}
           </p>}
           {viewing === s.id && (() => {
             const obj = s.files.find((f) => f.url && /\.obj$/i.test(f.name));
-            return obj ? <ScanViewer url={obj.url!} refTapeMm={s.refTapeMm} refScanMm={s.refScanMm} onClose={() => setViewing(null)} /> : null;
+            return obj ? <ScanViewer key={obj.url!} url={obj.url!} refTapeMm={s.refTapeMm} refScanMm={s.refScanMm} onClose={() => setViewing(null)} /> : null;
           })()}
         </div>
       </article>;

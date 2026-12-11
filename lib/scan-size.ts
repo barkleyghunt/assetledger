@@ -14,7 +14,7 @@ export function scanSize(positions: ArrayLike<number>, refTapeMm?: number | null
       if (v > max[a]) max[a] = v;
     }
   }
-  if (!Number.isFinite(min[0])) return null;
+  if (![0, 1, 2].every((a) => Number.isFinite(min[a]))) return null;
   const corrected = !!refTapeMm && !!refScanMm && refTapeMm > 0 && refScanMm > 0;
   const k = 1000 * (corrected ? refTapeMm! / refScanMm! : 1);
   const mm = (a: number) => Math.round((max[a] - min[a]) * k);
