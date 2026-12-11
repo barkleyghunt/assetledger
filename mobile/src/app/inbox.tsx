@@ -119,7 +119,7 @@ export default function InboxScreen() {
             <View style={{ flex: 1 }}>
               {kinds[n.type ?? ""] ? <Text style={{ fontSize: 13, fontWeight: "700", color: kinds[n.type ?? ""].color, marginBottom: 2 }}>{kinds[n.type ?? ""].label}</Text> : null}
               <Text style={{ fontSize: 13, color: colors.muted }}>
-                {n.element ? `${n.element}${n.elementName ? ` · ${n.elementName}` : ""} · ` : ""}
+                {n.element ? `${n.element}${n.elementName ? ` · ${n.elementName}` : ""} · ` : "Project · "}
                 {formatDate(n.at)}
               </Text>
               <Text style={[styles.body, { fontWeight: n.read ? "400" : "600", marginTop: 2 }]}>{n.text}</Text>

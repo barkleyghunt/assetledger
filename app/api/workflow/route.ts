@@ -1,3 +1,4 @@
+import { getSql } from "@/lib/db";
 import { logDbError } from "@/lib/db-error";
 import { requireMember, type Member } from "@/lib/auth/roles";
 import { HistoryError } from "@/app/workflow/workflow-ops";
@@ -34,6 +35,17 @@ export async function POST(request: Request) {
     body = await request.json();
   } catch {
     return Response.json({ error: "Body must be JSON." }, { status: 400 });
+  }
+  // A flag must be on the key plan or an area that exists on the project map.
+  const op = body?.op as { op?: unknown; on?: unknown } | null;
+  if (op?.op === "raiseFlag" && typeof op.on === "string" && op.on.toUpperCase() !== "PLAN") {
+    try {
+      const found = (await getSql()`SELECT 1 FROM project_areas WHERE code = ${op.on.toUpperCase()}`) as unknown[];
+      if (!found.length) return Response.json({ error: `There is no area ${op.on.toUpperCase()} on the project map.` }, { status: 422 });
+    } catch (error) {
+      logDbError("workflow", error);
+      return Response.json({ error: "Database unavailable." }, { status: 503 });
+    }
   }
   const saved = await saveOp(who, body?.op, body?.seq);
   if (saved.ok) return Response.json({ model: saved.model, seq: saved.seq, me: me(who) });

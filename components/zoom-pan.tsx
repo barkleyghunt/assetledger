@@ -39,6 +39,7 @@ export default function ZoomPan({ children, height = "calc(100vh - 160px)", max 
     if (el) zoomAt(factor, el.clientWidth / 2, el.clientHeight / 2);
   };
 
+  // Re-attached after each render so it always uses the current zoom; cheap.
   useEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -84,10 +85,16 @@ export default function ZoomPan({ children, height = "calc(100vh - 160px)", max 
       pointers.current.set(e.pointerId, now);
       apply({ ...live.current, x: live.current.x + dx, y: live.current.y + dy });
     }}
-    onPointerUp={(e) => pointers.current.delete(e.pointerId)}
+    onPointerUp={(e) => {
+      pointers.current.delete(e.pointerId);
+      // The click that ends a drag is swallowed below; after it, clicks work normally again
+      // (including keyboard presses and the zoom buttons).
+      if (gesture.current?.moved) setTimeout(() => { if (gesture.current) gesture.current.moved = false; }, 0);
+    }}
     onPointerCancel={(e) => pointers.current.delete(e.pointerId)}
     onClickCapture={(e) => {
       if (gesture.current?.moved) {
+        gesture.current.moved = false;
         e.stopPropagation();
         e.preventDefault();
       }

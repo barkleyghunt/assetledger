@@ -116,3 +116,16 @@ test("area flags: raised by one side, the other is told in red; closed with a no
   const ids = new Set([...m2.notices.map((n) => n.id), ...m2.flags.map((f) => f.id)]);
   assert.equal(ids.size, m2.notices.length + m2.flags.length, "flag and notice ids don't collide");
 });
+
+test("flags: only the consultant closes the consultant's; flags never change element status; bad flags are refused", () => {
+  const box = { x: 0.1, y: 0.2, w: 0.3, h: 0.1 };
+  const start = createModel();
+  const m = applyOp(start, parseOp({ op: "raiseFlag", on: "PLAN", box, text: "Check before rigging" }), { role: "Consultant", by: "Dana", at: "t" });
+  const id = m.flags.at(-1).id;
+  assert.deepEqual(JSON.parse(JSON.stringify(m.elements)), JSON.parse(JSON.stringify(start.elements)), "flags don't touch elements");
+  assert.throws(() => applyOp(m, parseOp({ op: "closeFlag", id, note: "Done" }), { role: "Contractor", by: "Pat", at: "t" }), /Only the consultant/);
+  assert.equal(applyOp(m, parseOp({ op: "closeFlag", id, note: "Checked" }), { role: "Consultant", by: "Dana", at: "t" }).flags.at(-1).status, "Closed");
+  for (const bad of [{ op: "raiseFlag", on: "S", box: { x: 0.1, y: 0.1, w: 0.2 }, text: "x" }, { op: "raiseFlag", on: "S", box: { ...box, h: NaN }, text: "x" }, { op: "raiseFlag", on: "S".repeat(20), box, text: "x" }, { op: "raiseFlag", on: "S", box }]) {
+    assert.throws(() => parseOp(bad), Error, JSON.stringify(bad));
+  }
+});

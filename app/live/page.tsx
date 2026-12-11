@@ -195,6 +195,7 @@ export default function LivePage() {
           <h3>{area ? `${area.code} · ${area.name}` : "Whole project"}</h3>
           <p className="live-muted">{area ? "Tap an element or a flag for details. Zoom in to read numbers." : "Each area is shaded by its worst open issue. Tap an area to open its drawing."}</p>
           <p className="live-muted">Red: stopped or flagged · Amber: in progress or waiting · Green: clear · Grey: no elements yet. A blue ring marks elements waiting on you.</p>
+          {totals.unplacedRed > 0 && <p style={{ margin: 0, color: "#971f30", fontWeight: 700 }}>{totals.unplacedRed} stopped element{totals.unplacedRed === 1 ? " isn't" : "s aren't"} on any drawing. Open the workflow to see {totals.unplacedRed === 1 ? "it" : "them"}.</p>}
           {totals.unplaced > 0 && <p className="live-muted">{totals.unplaced} element{totals.unplaced === 1 ? " isn't" : "s aren't"} on a drawing yet. Place {totals.unplaced === 1 ? "it" : "them"} from the <Link href="/map">project map</Link>.</p>}
         </>}
         {message && <p role="status" style={{ margin: 0, fontWeight: 600 }}>{message}</p>}

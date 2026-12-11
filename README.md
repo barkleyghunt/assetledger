@@ -171,7 +171,7 @@ Tagging uses these rules on each area's drawing (see Project map).
 
 **Live view** (top of the workflow page) shows the whole project at a glance and updates every 15 seconds while open. The key plan comes first: each area is shaded by its worst open issue (red: stopped or flagged; amber: in progress or waiting; green: clear; grey: no elements yet) with counts. Tap an area to open its drawing with every element as a dot; zoom in to read numbers. Scroll or pinch to zoom, drag to move, **Fit** to see it all. Filters: **Only problems** and **Waiting on you** (a blue ring marks elements waiting on you).
 
-**⚑ Flag an area** marks a general area of concern on the key plan or an area's drawing (e.g. "cracking in this zone, check before rigging"). The flag shows red at every level and goes to the other side's inbox (website and phone). It stays open until someone closes it with a note; the person who raised it is told. Flags are part of the permanent workflow history.
+**⚑ Flag an area** marks a general area of concern on the key plan or an area's drawing (e.g. "cracking in this zone, check before rigging"). The flag shows red at every level and goes to the other side's inbox (website and phone). It stays open until someone closes it with a note; the person who raised it is told. A flag the consultant raised can only be closed by the consultant. A flag can only be placed on the key plan or an area on the project map. The counts at the top include every element, even one not yet placed on a drawing, so a stopped element is never hidden. Flags are part of the permanent workflow history.
 
 ## Condition reports (PDF)
 

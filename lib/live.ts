@@ -17,13 +17,15 @@ export function summarise(code: string, elements: LiveElement[], positions: Live
   return { ...s, worst };
 }
 
-// Whole-project totals, counting each placed element once and every open flag (plan and areas).
+// Whole-project totals: every element, placed on a drawing or not (a stopped element must never
+// be hidden), and every open flag. unplacedRed says how many stopped ones aren't on a drawing.
 export function projectTotals(elements: LiveElement[], positions: LivePosition[], flags: LiveFlag[], role: string) {
   const placed = new Set(positions.map((p) => p.elementId));
-  const here = elements.filter((e) => placed.has(e.id));
   const open = flags.filter((f) => f.status === "Open");
+  const unplaced = elements.filter((e) => !placed.has(e.id));
   return {
-    red: here.filter((e) => e.light === "red").length, amber: here.filter((e) => e.light === "amber").length, green: here.filter((e) => e.light === "green").length,
-    flags: open.length, mine: here.filter((e) => e.turn === role).length + open.filter((f) => f.role !== role).length, unplaced: elements.length - here.length,
+    red: elements.filter((e) => e.light === "red").length, amber: elements.filter((e) => e.light === "amber").length, green: elements.filter((e) => e.light === "green").length,
+    flags: open.length, mine: elements.filter((e) => e.turn === role).length + open.filter((f) => f.role !== role).length,
+    unplaced: unplaced.length, unplacedRed: unplaced.filter((e) => e.light === "red").length,
   };
 }

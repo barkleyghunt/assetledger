@@ -210,6 +210,7 @@ export function raiseFlag(model:Model,flag:{on:string;box:Flag["box"];text:strin
 export function closeFlag(model:Model,id:number,note:string,role:Role,at:string,by?:string):Model {
  const f=(model.flags??[]).find(x=>x.id===id);
  if(!f||f.status!=="Open")throw new Error("This flag is no longer open.");
+ if(f.role==="Consultant"&&role!=="Consultant")throw new Error("The consultant raised this flag. Only the consultant can close it.");
  if(!note.trim())throw new Error("Say how the concern was dealt with.");
  const where=f.on==="PLAN"?"Key plan":`Area ${f.on}`;
  return {...model,sequence:model.sequence+1,flags:(model.flags??[]).map(x=>x.id===id?{...x,status:"Closed",closedBy:by,closedRole:role,closedAt:at,closeNote:note.trim()}:x),notices:[{id:model.sequence,recipient:f.role,element:"",type:"other",text:`${where} · Flag closed by ${role.toLowerCase()} — ${note.trim()}`,at,read:false},...model.notices]};
