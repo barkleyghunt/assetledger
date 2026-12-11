@@ -6,10 +6,12 @@ The Next.js web app in the repo root stays the place for consultant review and a
 ## What it does
 
 - **Elements** use the same IDs as the web catalogue (e.g. GY-192).
-- **LiDAR surface scan** (iPhone/iPad Pro): ARKit mesh of a façade, element or opening. Saved as OBJ, in metres.
-- **LiDAR room layout** (iPhone/iPad Pro): Apple RoomPlan walls, openings, doors and windows. Saved as USDZ.
-- **3D view and measure** (iOS): orbit and zoom the scan, then tap two points for a distance in mm.
-- **Photo set** (all phones, including Android): guided overlapping photos for later 3D processing.
+- **Photo set** (every phone): guided overlapping photos, with a tape or scale bar in shot. This is the standard way to record an element; nothing in the workflow needs a 3D scan.
+- **Defect records** (every phone).
+- Optional, only on phones with LiDAR (iPhone/iPad Pro), listed after the photo options:
+  - **3D surface scan**: ARKit mesh of a façade, element or opening. Saved as OBJ, in metres.
+  - **3D room layout**: Apple RoomPlan walls, openings, doors and windows. Saved as USDZ.
+  - **3D view and measure** (iOS): orbit and zoom the scan, then tap two points for a distance in mm.
 - **Scale check**: tape one distance on site, measure it on the scan, and record the difference.
 - **Defects**: type, severity 1–5, location, size, photo, proposed repair. Can be linked to a scan.
 - **History**: every capture, measurement, scale check and defect is logged. There are no edit or delete functions for the log.

@@ -47,3 +47,5 @@
 .phone-files { display: flex; flex-wrap: wrap; gap: 10px; }
 /* Inbox: red for a Full-Stop or hold point, amber for a question, the word shown too. Everything else stays plain. */
 .inbox-note.note-stop,.inbox-note.note-hold{border-left:5px solid #971f30}.inbox-note.note-question{border-left:5px solid #ad7600}.note-type{font-weight:700}.note-stop .note-type,.note-hold .note-type{color:#971f30}.note-question .note-type{color:#7a5200}
+/* 3D scan viewer */
+.scan-viewer{margin-top:10px;border:1px solid #d4d4d8;border-radius:10px;overflow:hidden;background:#fff}.scan-viewer-bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:8px 12px;font-size:14px;border-bottom:1px solid #e4e4e7}.scan-viewer-actions{margin-left:auto;display:flex;gap:6px}.scan-viewer-canvas{position:relative;height:min(60vh,520px);touch-action:none}.scan-viewer-canvas>p{padding:16px}.scan-viewer-canvas canvas{display:block;width:100%;height:100%}.scan-viewer>.hint{padding:6px 12px;margin:0}

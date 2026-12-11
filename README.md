@@ -138,9 +138,9 @@ Keep the owner connection for `npm run migrate` and for adding roles.
 
 This is a control for a small invited group. It is not a certified audit or compliance system.
 
-## Phone app and LiDAR scanning
+## Phone app and site capture
 
-`mobile/` holds the phone app (Expo, iOS and Android) for site capture: LiDAR surface and room scans on iPhone/iPad Pro, photo sets on other phones, scale checks, tap-to-measure and defect records. It records evidence and, with signal, stage actions under the same rules as this web app: a contractor completes stages; a consultant approves, holds and decides evidence reviews. A phone acts with the authority of the person who signed it in, so a lost phone should be disconnected straight away on the Phones page. Changing the oversight plan stays in this web app. See `mobile/README.md` for build steps. The web app's lint and type-check skip `mobile/`.
+`mobile/` holds the phone app (Expo, iOS and Android) for site capture: photo sets and defect records on every phone, plus optional LiDAR surface and room scans on iPhone/iPad Pro, with scale checks and tap-to-measure. Nothing in the workflow requires a 3D scan. Surface scans can be turned and measured in 3D on the element page (**View in 3D**); room layouts open in AR on an iPhone or iPad. It records evidence and, with signal, stage actions under the same rules as this web app: a contractor completes stages; a consultant approves, holds and decides evidence reviews. A phone acts with the authority of the person who signed it in, so a lost phone should be disconnected straight away on the Phones page. Changing the oversight plan stays in this web app. See `mobile/README.md` for build steps. The web app's lint and type-check skip `mobile/`.
 
 ### Phone sync and file storage (Cloudflare R2)
 
@@ -170,12 +170,20 @@ Routes:
 
 Repeat syncs are safe. A scan's files and capture details are fixed once received; only its scale check, measurements and notes can be updated, and each update is logged. A defect already received is not changed. Uploads never record consultant decisions; those come only through `/api/device/workflow`, under the signed-in person's role.
 
-Not built yet: a 3D model viewer on the web, photo-set processing into 3D models, and checking that uploaded files exist before a scan is recorded.
+Not built yet: photo-set processing into 3D models, and checking that uploaded files exist before a scan is recorded.
 
-`npm test` includes checks that storage paths are built only from safe IDs and file names, that phone statuses follow the workflow's turn rules, and that phone connect codes are stored only as hashes, are only accepted while unused and unexpired (checked on the query; there is no database-backed test yet), and reach only your own phones; that phone sign-in checks the password only with Neon Auth, slows down repeated wrong passwords, and stores only token hashes; that error replies are shown readably on the phone; and that the phone's stage actions follow the workflow's own rules and are saved as the token's owner.
+`npm test` includes checks that storage paths are built only from safe IDs and file names, that phone statuses follow the workflow's turn rules, and that phone connect codes are stored only as hashes, are only accepted while unused and unexpired (checked on the query; there is no database-backed test yet), and reach only your own phones; that phone sign-in checks the password only with Neon Auth, slows down repeated wrong passwords, and stores only token hashes; that error replies are shown readably on the phone; that the phone's stage actions follow the workflow's own rules and are saved as the token's owner; and that a scan's size in the 3D viewer is worked out in mm, with the scale check applied.
 
 ## Set or reset an account password
 
 Open `/auth/forgot-password` (also linked from sign-in). Existing accounts, including users created in the Neon console without a password, can request a password email. The email returns to `/auth/reset-password`; a valid, unexpired token and matching passwords are required. The request page gives the same success message whether or not an account exists. Neon handles token validation and email delivery; the app does not store reset tokens or passwords.
 
 Allow the app origin in Neon Auth trusted domains (Allow Localhost for local development). Keep the app running when opening the email link. Reset pages are public; invited sign-up restrictions and account roles are unchanged. Verify email delivery, setting a password and subsequent sign-in against the configured Neon project before deployment.
+
+**3D viewer needs a CORS rule on the bucket.** The browser fetches the scan file straight from R2, so the bucket must allow this site. In Cloudflare: R2 › `assetledger-scans` › Settings › CORS Policy › Add, and paste:
+
+```json
+[{ "AllowedOrigins": ["https://assetledger-six.vercel.app", "http://localhost:3000"], "AllowedMethods": ["GET"], "AllowedHeaders": ["*"], "MaxAgeSeconds": 3600 }]
+```
+
+Without it, **View in 3D** says the browser could not fetch the scan; the download links still work.
