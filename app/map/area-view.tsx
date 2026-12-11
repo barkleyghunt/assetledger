@@ -166,6 +166,7 @@ export default function AreaView({ code }: { code: string }) {
     <h1>{area.code} · {area.name}</h1>
     <p className="muted">{here.length} element{here.length === 1 ? "" : "s"} on this drawing · {here.filter((p) => byId.get(p.elementId)?.light === "red").length} stopped</p>
 
+    {doc && !area.primaryBy && <p className="unconfirmed-banner">This drawing hasn&apos;t been confirmed by the consultant as the primary drawing for {area.code} yet. Tags placed now stay on the sheet if it is confirmed.</p>}
     <div className="area-layout" style={{ marginTop: 16 }}>
       <div className="map-plan" style={{ marginTop: 0 }}>
         {doc ? <DrawingView key={`${doc.id}-${area.page}-${crop ? Object.values(crop).join(",") : "all"}-${turn}`} documentId={doc.id} fileName={doc.fileName} page={area.page} crop={crop} rotate={turn}>

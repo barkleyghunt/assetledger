@@ -6,7 +6,7 @@ export const documentKinds = ["drawing", "specification", "report", "other"] as 
 export type DocumentKind = (typeof documentKinds)[number];
 export type ProjectDocument = {
   id: string; kind: DocumentKind; title: string; reference: string; revision: string; fileName: string;
-  sizeBytes: number; uploadedBy: string; role: string; uploadedAt: string;
+  sizeBytes: number; uploadedBy: string; role: string; uploadedAt: string; replaces?: string | null;
 };
 export const maxDocumentBytes = 200 * 1024 * 1024;
 
@@ -40,9 +40,10 @@ export function linkDetail(v: unknown): string {
   return text(v, "Detail", 200);
 }
 
-// The newest upload for each kind + reference is current; older ones are superseded.
-// Documents with no reference are each their own (never superseded).
-export function markCurrent<T extends Pick<ProjectDocument, "id" | "kind" | "reference" | "uploadedAt">>(docs: T[]): (T & { current: boolean })[] {
+// A document is superseded when a newer upload replaces it (Upload new revision), or when a newer
+// upload has the same kind and sheet/section number. replacedBy is the current revision that took
+// its place (following a chain of revisions).
+export function markCurrent<T extends Pick<ProjectDocument, "id" | "kind" | "reference" | "uploadedAt"> & { replaces?: string | null }>(docs: T[]): (T & { current: boolean; replacedBy: string | null })[] {
   const newest = new Map<string, T>();
   for (const d of docs) {
     if (!d.reference) continue;
@@ -50,7 +51,23 @@ export function markCurrent<T extends Pick<ProjectDocument, "id" | "kind" | "ref
     const seen = newest.get(key);
     if (!seen || d.uploadedAt > seen.uploadedAt) newest.set(key, d);
   }
-  return docs.map((d) => ({ ...d, current: !d.reference || newest.get(`${d.kind}|${d.reference.toUpperCase()}`)?.id === d.id }));
+  const next = new Map<string, string>();
+  for (const d of docs) if (d.replaces) next.set(d.replaces, d.id);
+  const byId = new Map(docs.map((d) => [d.id, d]));
+  const latest = (d: T): T => {
+    const seen = new Set<string>();
+    let cur = d;
+    for (;;) {
+      const n = next.get(cur.id) ?? (cur.reference ? newest.get(`${cur.kind}|${cur.reference.toUpperCase()}`)?.id : undefined);
+      if (!n || n === cur.id || seen.has(n) || !byId.has(n)) return cur;
+      seen.add(cur.id);
+      cur = byId.get(n)!;
+    }
+  };
+  return docs.map((d) => {
+    const l = latest(d);
+    return { ...d, current: l.id === d.id, replacedBy: l.id === d.id ? null : l.id };
+  });
 }
 
 // An upload's ID starts with a short tag of the person who asked for the upload link, so only

@@ -84,7 +84,7 @@ test('links: real, current documents only, no duplicates; removal is recorded, n
   const none = route('../app/api/documents/links/route.ts', { answer: () => [] });
   assert.equal((await none.POST(json('/api/documents/links', { elementId: 'GY-192', documentId: 'nope' }))).status, 404);
   const current = (dup) => (text) => /FROM project_documents WHERE id/.test(text) ? [{ id: 'd2', kind: 'drawing', reference: 'A-301', uploadedAt: at }]
-    : /FROM project_documents WHERE kind/.test(text) ? [{ id: 'd1', kind: 'drawing', reference: 'A-301', uploadedAt: '2026-11-01T00:00:00Z' }, { id: 'd2', kind: 'drawing', reference: 'A-301', uploadedAt: at }]
+    : /SELECT id, kind, reference, uploaded_at AS "uploadedAt", replaces FROM project_documents/.test(text) ? [{ id: 'd1', kind: 'drawing', reference: 'A-301', uploadedAt: '2026-11-01T00:00:00Z' }, { id: 'd2', kind: 'drawing', reference: 'A-301', uploadedAt: at }]
     : /SELECT 1 FROM element_document_links/.test(text) ? (dup ? [{}] : []) : [];
   const ok = route('../app/api/documents/links/route.ts', { answer: current(false) });
   assert.equal((await ok.POST(json('/api/documents/links', { elementId: 'GY-192', documentId: 'd2', detail: 'detail 5' }))).status, 201);
@@ -99,4 +99,13 @@ test('links: real, current documents only, no duplicates; removal is recorded, n
   assert.ok(!contractorLink.sql.some((s) => /UPDATE|DELETE FROM/.test(s.text)));
   const consultantLink = route('../app/api/documents/links/route.ts', { answer: (t) => (/SELECT l.role/.test(t) ? [{ role: 'Consultant', removed: null }] : []) });
   assert.equal((await consultantLink.DELETE(new Request('https://x.test/api/documents/links?id=x', { method: 'DELETE' }))).status, 403);
+});
+
+test("a new revision records what it replaces; a contractor can't replace the consultant's drawing", async () => {
+  const answer = (role) => (text) => (/SELECT kind, role FROM project_documents WHERE id/.test(text) ? [{ kind: 'drawing', role }] : fresh(text));
+  const ok = route('../app/api/documents/route.ts', { answer: answer('Contractor') });
+  assert.equal((await ok.POST(json('/api/documents', { ...doc, replaces: 'old1' }))).status, 201);
+  assert.ok(ok.sql.find((s) => /INSERT INTO project_documents/.test(s.text)).values.includes('old1'));
+  assert.equal((await route('../app/api/documents/route.ts', { answer: answer('Consultant') }).POST(json('/api/documents', { ...doc, replaces: 'old1' }))).status, 403);
+  assert.equal((await route('../app/api/documents/route.ts', { answer: fresh }).POST(json('/api/documents', { ...doc, replaces: 'nope' }))).status, 404);
 });

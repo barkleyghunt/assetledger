@@ -4,12 +4,13 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from "react";
 import DrawingView from "@/components/drawing-view";
 import CropPicker from "./crop-picker";
+import PageBox from "./page-box";
 import { rotation } from "@/lib/crop";
 import type { Area, AreaKind, Box } from "@/lib/areas";
 import type { ProjectDocument } from "@/lib/documents";
 import "./map.css";
 
-type Doc = ProjectDocument & { current: boolean };
+type Doc = ProjectDocument & { current: boolean; replacedBy: string | null };
 type KeyPlan = { documentId: string; page: number } | null;
 const kindNames: Record<AreaKind, string> = { elevation: "Elevation", roof: "Roof", floor: "Floor", zone: "Zone", site: "Site" };
 const blank = (box: Box | null): Area => ({ code: "", name: "", kind: "elevation", box, documentId: null, page: 1 });
@@ -29,6 +30,7 @@ export default function MapPage() {
   const [docs, setDocs] = useState<Doc[]>([]);
   const [keyPlan, setKeyPlan] = useState<KeyPlan>(null);
   const [areas, setAreas] = useState<Area[]>([]);
+  const [role, setRole] = useState("");
   const [planPick, setPlanPick] = useState({ documentId: "", page: 1 });
   const [editing, setEditing] = useState<Area | null>(null);
   const [isNew, setIsNew] = useState(false);
@@ -39,9 +41,10 @@ export default function MapPage() {
 
   const load = useCallback(async () => {
     const [d, a] = await Promise.all([call("/api/documents"), call("/api/areas")]);
-    return { docs: d.documents as Doc[], keyPlan: a.keyPlan as KeyPlan, areas: a.areas as Area[] };
+    return { docs: d.documents as Doc[], keyPlan: a.keyPlan as KeyPlan, areas: a.areas as Area[], role: (a.me?.role as string) ?? "" };
   }, []);
-  const apply = useCallback((r: { docs: Doc[]; keyPlan: KeyPlan; areas: Area[] }) => {
+  const apply = useCallback((r: { docs: Doc[]; keyPlan: KeyPlan; areas: Area[]; role: string }) => {
+    setRole(r.role);
     setDocs(r.docs);
     setKeyPlan(r.keyPlan);
     setAreas(r.areas);
@@ -114,7 +117,7 @@ export default function MapPage() {
           {drawings.map((d) => <option key={d.id} value={d.id}>{docLabel(d)}</option>)}
         </select>
       </label>
-      <label>Page<input type="number" min={1} value={planPick.page} onChange={(e) => setPlanPick({ ...planPick, page: Math.max(1, Number(e.target.value) || 1) })} style={{ width: 90 }} /></label>
+      <PageBox key={planPick.documentId || "none"} documentId={planPick.documentId || null} fileName={docs.find((d) => d.id === planPick.documentId)?.fileName} value={planPick.page} onChange={(page) => setPlanPick({ ...planPick, page })} />
       <button className="map-btn" disabled={busy || !planPick.documentId}>Use as key plan</button>
     </form>}
 
@@ -153,7 +156,7 @@ export default function MapPage() {
             })()}
           </select>
         </label>
-        <label>Page<input type="number" min={1} value={editing.page} onChange={(e) => setEditing({ ...editing, page: Math.max(1, Number(e.target.value) || 1) })} style={{ width: 90 }} /></label>
+        <PageBox key={editing.documentId ?? "none"} documentId={editing.documentId} fileName={docs.find((d) => d.id === editing.documentId)?.fileName} value={editing.page} onChange={(page) => setEditing({ ...editing, page })} />
       </div>
       {editing.documentId && (() => {
         const d = docs.find((x) => x.id === editing.documentId);
@@ -162,6 +165,7 @@ export default function MapPage() {
           <CropPicker documentId={d.id} fileName={d.fileName} page={editing.page} crop={editing.crop ?? null} rotate={rotation(editing.rotate)} onChange={(crop, rotate) => setEditing({ ...editing, crop, rotate })} />
         </details> : null;
       })()}
+      {!isNew && editing.primaryBy && role !== "Consultant" && <p className="primary-wait" style={{ fontSize: 14 }}>Changing the drawing, page or crop will need the consultant to confirm it again.</p>}
       <p className="muted" style={{ fontSize: 14 }}>The code is the first part of element numbers here, e.g. {editing.code || "S"}-WN-03.</p>
       <div className="map-row">
         <button className="map-btn" disabled={busy || !editing.code || !editing.name.trim()}>Save area</button>
@@ -174,11 +178,22 @@ export default function MapPage() {
 
     {areas.length > 0 && <>
       <h2>Areas ({areas.length})</h2>
+      {(() => {
+        const old = areas.filter((a) => { const d = docs.find((x) => x.id === a.documentId); return d && !d.current; });
+        return old.length > 0 ? <p className="unconfirmed-banner">{old.length} area{old.length === 1 ? " uses" : "s use"} an older revision of {old.length === 1 ? "its" : "their"} drawing.{" "}
+          <button className="text-button" disabled={busy} onClick={() => void save(() => call("/api/areas", { method: "POST", body: JSON.stringify({ switchDrawing: "*" }) }), "Areas moved to the new revision. Check each one's page and crop; tags stay where they were on the sheet.")}>Switch all to the new revision</button></p> : null;
+      })()}
       <ul className="map-list">{areas.map((a) => {
         const d = docs.find((x) => x.id === a.documentId);
         return <li key={a.code}>
           <span><Link href={`/map/${encodeURIComponent(a.code)}`}><strong>{a.code}</strong> · {a.name}</Link> <span className="muted">({kindNames[a.kind]}{a.box ? "" : ", not on the key plan"})</span></span>
-          <span className="muted">{d ? `${docLabel(d)}${a.page > 1 ? `, page ${a.page}` : ""}${d.current ? "" : " · superseded"}` : "No drawing yet"}</span>
+          <span className="muted">{d ? `${docLabel(d)}${a.page > 1 ? `, page ${a.page}` : ""}${a.crop ? ", cropped" : ""}${d.current ? "" : " · superseded"}` : "No drawing yet"}</span>
+          {d && !d.current && d.replacedBy && <button className="map-btn plain" disabled={busy} onClick={() => void save(() => call("/api/areas", { method: "POST", body: JSON.stringify({ switchDrawing: a.code }) }), `${a.code} now uses the new revision. Check its page and crop.`)}>Switch to new revision</button>}
+          {a.documentId && (a.primaryBy
+            ? <span className="primary-ok">Primary drawing · confirmed by {a.primaryBy}</span>
+            : role === "Consultant"
+              ? <button className="map-btn" disabled={busy} onClick={() => void save(() => call("/api/areas", { method: "POST", body: JSON.stringify({ confirmPrimary: a.code }) }), `${a.code}: primary drawing confirmed.`)}>Confirm as primary drawing</button>
+              : <span className="primary-wait">Waiting for the consultant to confirm this drawing</span>)}
         </li>;
       })}</ul>
     </>}

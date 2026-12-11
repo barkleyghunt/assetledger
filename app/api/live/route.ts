@@ -16,7 +16,7 @@ export async function GET() {
     const sql = getSql();
     const [plan, areas, docs, positions, history] = await Promise.all([
       sql`SELECT value FROM project_settings WHERE key = 'key_plan'`,
-      sql`SELECT code, name, kind, box, document_id AS "documentId", page, crop, rotate FROM project_areas ORDER BY kind, code`,
+      sql`SELECT code, name, kind, box, document_id AS "documentId", page, crop, rotate, primary_by AS "primaryBy" FROM project_areas ORDER BY kind, code`,
       sql`SELECT id, file_name AS "fileName" FROM project_documents`,
       sql`SELECT element_id AS "elementId", area_code AS "areaCode", x, y FROM element_positions`,
       loadHistory(),

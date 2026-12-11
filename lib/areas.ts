@@ -2,7 +2,13 @@
 export const areaKinds = ["elevation", "roof", "floor", "zone", "site"] as const;
 export type AreaKind = (typeof areaKinds)[number];
 export type Box = { x: number; y: number; w: number; h: number }; // fractions of the key plan, 0–1
-export type Area = { code: string; name: string; kind: AreaKind; box: Box | null; documentId: string | null; page: number; crop?: Box | null; rotate?: 0 | 90 | 180 | 270 };
+export type Area = { code: string; name: string; kind: AreaKind; box: Box | null; documentId: string | null; page: number; crop?: Box | null; rotate?: 0 | 90 | 180 | 270; primaryBy?: string | null; primaryAt?: string | null };
+
+// Whether a change touches the drawing itself (which sheet, page, crop or turn), so the
+// consultant's confirmation of it as the primary drawing no longer holds.
+export function drawingChanged(before: { documentId: string | null; page: number; crop: Box | null; rotate: number }, after: { documentId: string | null; page: number; crop?: Box | null; rotate?: number }): boolean {
+  return before.documentId !== after.documentId || before.page !== after.page || (before.rotate ?? 0) !== (after.rotate ?? 0) || JSON.stringify(before.crop ?? null) !== JSON.stringify(after.crop ?? null);
+}
 
 export class AreaInputError extends Error {}
 

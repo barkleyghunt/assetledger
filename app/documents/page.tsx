@@ -6,7 +6,7 @@ import type { DocumentKind, ProjectDocument } from "@/lib/documents";
 import AiSettings from "./ai-settings";
 import "./documents.css";
 
-type Doc = ProjectDocument & { current: boolean };
+type Doc = ProjectDocument & { current: boolean; replacedBy: string | null };
 const kindNames: Record<DocumentKind, string> = { drawing: "Drawings", specification: "Specifications", report: "Reports", other: "Other" };
 const when = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/Toronto", year: "numeric", month: "short", day: "numeric" });
 const mb = (b: number) => (b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1024))} KB`);
@@ -35,6 +35,8 @@ export default function DocumentsPage() {
   const [file, setFile] = useState<File | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [showOld, setShowOld] = useState(false);
+  // Set when uploading a new revision of an existing document.
+  const [replacing, setReplacing] = useState<Doc | null>(null);
 
   const load = useCallback(async () => {
     const res = await fetch("/api/documents", { cache: "no-store" }).catch(() => null);
@@ -62,10 +64,11 @@ export default function DocumentsPage() {
       const s = await start.json().catch(() => ({}));
       if (!start.ok) throw new Error(s.error ?? "Could not start the upload.");
       await put(s.url, file, setProgress);
-      const done = await fetch("/api/documents", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: s.id, fileName: file.name, kind, title, reference, revision }) });
+      const done = await fetch("/api/documents", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: s.id, fileName: file.name, kind, title, reference, revision, replaces: replacing?.id ?? null }) });
       const d = await done.json().catch(() => ({}));
       if (!done.ok) throw new Error(d.error ?? "Could not register the document.");
-      setMessage(`${title} uploaded.`);
+      setMessage(replacing ? `${title} uploaded as the new revision. Areas and element links still on the old one are flagged: switch them on the Project map and on each element.` : `${title} uploaded.`);
+      setReplacing(null);
       setTitle("");
       setReference("");
       setRevision("");
@@ -86,6 +89,7 @@ export default function DocumentsPage() {
     <h1>Drawings and specifications</h1>
     <p className="muted">Upload the project set. Link each element to its sheets and spec sections from the element page.</p>
 
+    {replacing && <p className="docs-replacing" role="status">Uploading a new revision of <strong>{replacing.reference ? `${replacing.reference} · ` : ""}{replacing.title}{replacing.revision ? ` (rev ${replacing.revision})` : ""}</strong>. The old one stays on record, marked superseded. <button type="button" className="text-button" onClick={() => setReplacing(null)}>Cancel</button></p>}
     <form className="docs-card" onSubmit={(e) => { e.preventDefault(); void upload(); }}>
       <label>Type
         <select value={kind} onChange={(e) => setKind(e.target.value as DocumentKind)}>
@@ -122,6 +126,7 @@ export default function DocumentsPage() {
             <a className={d.current ? "" : "old"} href={`/api/documents/file?id=${d.id}`} target="_blank" rel="noreferrer">{d.reference ? `${d.reference} · ` : ""}{d.title}</a>
             {d.revision && <span className="docs-tag">Rev {d.revision}</span>}
             {!d.current && <span className="docs-tag">Superseded</span>}
+            {d.current && <button type="button" className="text-button" style={{ marginLeft: 8 }} onClick={() => { setReplacing(d); setKind(d.kind); setReference(d.reference); setTitle(d.title); setRevision(""); setFile(null); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Upload new revision</button>}
             <div className="muted" style={{ fontSize: 14 }}>{when(d.uploadedAt)} · {d.uploadedBy} ({d.role}) · {mb(d.sizeBytes)}</div>
           </div>
         </div>)}

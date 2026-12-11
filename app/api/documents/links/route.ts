@@ -27,9 +27,9 @@ export async function POST(request: Request) {
     const doc = (await sql`SELECT id, kind, reference, uploaded_at AS "uploadedAt" FROM project_documents WHERE id = ${documentId}`) as Pick<ProjectDocument, "id" | "kind" | "reference" | "uploadedAt">[];
     if (!doc.length) return Response.json({ error: "Document not found." }, { status: 404 });
     // Only the current revision can be linked.
-    const same = (await sql`SELECT id, kind, reference, uploaded_at AS "uploadedAt" FROM project_documents WHERE kind = ${doc[0].kind} AND upper(reference) = upper(${doc[0].reference})`) as Pick<ProjectDocument, "id" | "kind" | "reference" | "uploadedAt">[];
-    const norm = (d: Pick<ProjectDocument, "id" | "kind" | "reference" | "uploadedAt">) => ({ ...d, uploadedAt: new Date(d.uploadedAt).toISOString() });
-    if (doc[0].reference && !markCurrent(same.map(norm)).find((d) => d.id === documentId)?.current) return Response.json({ error: "That revision is superseded. Link the current one." }, { status: 409 });
+    const all = (await sql`SELECT id, kind, reference, uploaded_at AS "uploadedAt", replaces FROM project_documents`) as (Pick<ProjectDocument, "id" | "kind" | "reference" | "uploadedAt"> & { replaces: string | null })[];
+    const norm = all.map((d) => ({ ...d, uploadedAt: new Date(d.uploadedAt).toISOString() }));
+    if (!markCurrent(norm).find((d) => d.id === documentId)?.current) return Response.json({ error: "That revision is superseded. Link the current one." }, { status: 409 });
     const active = (await sql`
       SELECT 1 FROM element_document_links l LEFT JOIN element_document_link_removals r ON r.link_id = l.id
       WHERE l.element_id = ${elementId} AND l.document_id = ${documentId} AND l.detail = ${detail} AND r.link_id IS NULL`) as unknown[];

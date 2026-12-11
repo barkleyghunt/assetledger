@@ -159,6 +159,12 @@ This is a control for a small invited group. It is not a certified audit or comp
 
 **Crop views.** A big sheet often holds several elevations (e.g. HS-5: south, east, southwest). When setting up an area, open **Part of the sheet**, drag a box around the part that shows it, and **Turn 90°** if it's drawn sideways. The sheet itself is never changed. Element dots and flags are kept on the whole sheet, so changing a crop later never moves them. **Run `npm run migrate` before deploying** (columns `crop` and `rotate` on `project_areas`).
 
+**Choosing pages.** For a PDF set, every page shows as a small picture in a strip, labelled with its sheet number from the title block (HS-1, HS-5…); click to pick.
+
+**Primary drawing.** A set often shows the same elevation on several sheets. The consultant confirms which drawing, page and crop is the primary one for documenting each area (**Confirm as primary drawing** on the Project map; a consultant's own save confirms it). Until then the area and live view say it isn't confirmed. Changing the area's drawing, page, crop or turn clears the confirmation (renaming doesn't).
+
+**Drawing revisions.** On Drawings & specs, **Upload new revision** on a document uploads its replacement; the old one stays on record, marked superseded (a contractor can't replace a drawing or spec the consultant issued). Areas still on the old revision show **Switch to new revision** (or **Switch all**) on the Project map, keeping page and crop; element links show **Switch**. Tags stay where they were on the sheet; check them if the layout changed. A contractor's switch needs the consultant to confirm the primary drawing again. **Run `npm run migrate` before deploying** (columns `primary_by`, `primary_at` on `project_areas`; `replaces` on `project_documents`).
+
 **Read labels from drawing.** Where the drawings already number each piece (e.g. Facet's panels S08, W310, N201, each with its cage detail such as 2/HS-8), open the area, choose **Tag elements**, then **Read labels from drawing**. The app reads the labels printed in that crop with their exact positions and detail references, shows them for review (already-registered ones are only placed; repeats elsewhere on the sheet are ignored), then registers the new ones in one change and places them all. This works on PDFs with real text; scanned drawings need tagging by hand.
 
 ### Element numbering
