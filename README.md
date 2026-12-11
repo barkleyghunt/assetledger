@@ -138,6 +138,10 @@ Keep the owner connection for `npm run migrate` and for adding roles.
 
 This is a control for a small invited group. It is not a certified audit or compliance system.
 
+## Condition reports (PDF)
+
+Each element has **Condition report (PDF)** beside its working location. It opens a page laid out for letter paper: current stage and status in plain words, the stage requirement, contractor check and consultant approval, up to six photos from photo sets, defects (with photos and proposed repairs), scans and scale checks, and every sign-off and progress entry from the permanent history. Use **Print or save as PDF**, then choose *Save as PDF* in the print dialog. Comments and questions stay in the full history online.
+
 ## Phone app and site capture
 
 `mobile/` holds the phone app (Expo, iOS and Android) for site capture: photo sets and defect records on every phone, plus optional LiDAR surface and room scans on iPhone/iPad Pro, with scale checks and tap-to-measure. Nothing in the workflow requires a 3D scan. Surface scans can be turned and measured in 3D on the element page (**View in 3D**); room layouts open in AR on an iPhone or iPad. It records evidence and, with signal, stage actions under the same rules as this web app: a contractor completes stages; a consultant approves, holds and decides evidence reviews. A phone acts with the authority of the person who signed it in, so a lost phone should be disconnected straight away on the Phones page. Changing the oversight plan stays in this web app. See `mobile/README.md` for build steps. The web app's lint and type-check skip `mobile/`.
@@ -172,7 +176,7 @@ Repeat syncs are safe. A scan's files and capture details are fixed once receive
 
 Not built yet: photo-set processing into 3D models, and checking that uploaded files exist before a scan is recorded.
 
-`npm test` includes checks that storage paths are built only from safe IDs and file names, that phone statuses follow the workflow's turn rules, and that phone connect codes are stored only as hashes, are only accepted while unused and unexpired (checked on the query; there is no database-backed test yet), and reach only your own phones; that phone sign-in checks the password only with Neon Auth, slows down repeated wrong passwords, and stores only token hashes; that error replies are shown readably on the phone; that the phone's stage actions follow the workflow's own rules and are saved as the token's owner; and that a scan's size in the 3D viewer is worked out in mm, with the scale check applied.
+`npm test` includes checks that storage paths are built only from safe IDs and file names, that phone statuses follow the workflow's turn rules, and that phone connect codes are stored only as hashes, are only accepted while unused and unexpired (checked on the query; there is no database-backed test yet), and reach only your own phones; that phone sign-in checks the password only with Neon Auth, slows down repeated wrong passwords, and stores only token hashes; that error replies are shown readably on the phone; that the phone's stage actions follow the workflow's own rules and are saved as the token's owner; that a scan's size in the 3D viewer is worked out in mm, with the scale check applied; and that the condition report states an element's status in plain words and lists only sign-offs and progress.
 
 ## Set or reset an account password
 

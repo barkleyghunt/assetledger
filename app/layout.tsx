@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import "./globals.css";
 import { SignOutButton } from "@/components/sign-out-button";
 
@@ -9,7 +10,8 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return <html lang="en"><body>
-    <SignOutButton />
+    {/* It reads the address, so it sits in Suspense; pages with an ID in the address need that. */}
+    <Suspense fallback={null}><SignOutButton /></Suspense>
     {children}
   </body></html>;
 }
