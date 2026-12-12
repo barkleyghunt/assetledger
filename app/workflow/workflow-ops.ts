@@ -3,7 +3,7 @@
 // that resulted. The current state is read from the latest saved row, so a later
 // change to the rules or the starting data cannot make existing history unreadable.
 // The role always comes from the signed-in account, never from the browser.
-import { actionTypes, addElement, addElements, closeFlag, confirmScope, setScope, createModel, raiseFlag, decideProposal, decideReview, proposePlan, revisePlan, transition } from "./workflow-model.ts";
+import { actionTypes, addElement, addElements, closeFlag, confirmScope, confirmScopes, copyScope, setScope, createModel, raiseFlag, decideProposal, decideReview, proposePlan, revisePlan, transition } from "./workflow-model.ts";
 import type { Gate, Model, Role, Rule } from "./workflow-model.ts";
 
 export type Op =
@@ -18,7 +18,9 @@ export type Op =
   | { op: "raiseFlag"; on: string; box: { x: number; y: number; w: number; h: number }; text: string }
   | { op: "closeFlag"; id: number; note: string }
   | { op: "setScope"; id: string; lines: { topic: string; requirement: string; ref: string }[]; note: string; aiAssisted: boolean }
-  | { op: "confirmScope"; id: string };
+  | { op: "confirmScope"; id: string }
+  | { op: "copyScope"; from: string; to: string[] }
+  | { op: "confirmScopes"; ids: string[] };
 
 export type Actor = { role: Role; by: string; at: string };
 export type StoredOp = Actor & { op: Op };
@@ -84,6 +86,12 @@ export function parseOp(body: unknown): Op {
       }) };
     case "confirmScope":
       return { op: "confirmScope", id: text(b.id, "id", 40) };
+    case "copyScope":
+      if (!Array.isArray(b.to) || b.to.length > 500) throw new Error("to must be a list of up to 500.");
+      return { op: "copyScope", from: text(b.from, "from", 40), to: b.to.map((id) => text(id, "id", 40)) };
+    case "confirmScopes":
+      if (!Array.isArray(b.ids) || b.ids.length > 500) throw new Error("ids must be a list of up to 500.");
+      return { op: "confirmScopes", ids: b.ids.map((id) => text(id, "id", 40)) };
     case "closeFlag":
       return { op: "closeFlag", id: int(b.id, "id"), note: text(b.note, "note") };
     case "addElements":
@@ -121,6 +129,10 @@ export function applyOp(model: Model, op: Op, { role, by, at }: Actor): Model {
       return setScope(model, op.id, { lines: op.lines, note: op.note, aiAssisted: op.aiAssisted }, role, at, by);
     case "confirmScope":
       return confirmScope(model, op.id, role, at, by);
+    case "copyScope":
+      return copyScope(model, op.from, op.to, role, at, by);
+    case "confirmScopes":
+      return confirmScopes(model, op.ids, role, at, by);
     case "closeFlag":
       return closeFlag(model, op.id, op.note, role, at, by);
     case "addElements":

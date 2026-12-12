@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import CopyScope from "./copy-scope";
 import type { Element, Role, ScopeLine } from "./workflow-model";
 import type { Op } from "./workflow-ops";
 
@@ -18,8 +19,9 @@ async function post(url: string, body: unknown) {
 // The approved scope for this element, and a check of work against it. AI can draft the card
 // from the linked sheets and specs; people edit it; only the consultant confirms it.
 // The page keys it by element, so another element starts clean.
-export default function ScopeCard({ element, role, send }: { element: Element; role: Role; send: (op: Op) => Promise<string | null> }) {
+export default function ScopeCard({ element, elements, role, send }: { element: Element; elements: Element[]; role: Role; send: (op: Op) => Promise<string | null> }) {
   const scope = element.scope;
+  const copies = elements.filter((e) => e.scope?.copiedFrom === element.id && e.scope.status === "Draft").map((e) => e.id);
   const [editing, setEditing] = useState<{ lines: ScopeLine[]; note: string; ai: boolean; sources?: string[]; truncated?: boolean } | null>(null);
   const [entry, setEntry] = useState("");
   const [check, setCheck] = useState<Check | null>(null);
@@ -53,6 +55,11 @@ export default function ScopeCard({ element, role, send }: { element: Element; r
     if (error) throw new Error(error);
     setMessage("Scope confirmed. Work on this element is now checked against it.");
   });
+  const confirmCopies = () => work("copies", async () => {
+    const error = await send({ op: "confirmScopes", ids: copies });
+    if (error) throw new Error(error);
+    setMessage(`Scope confirmed on ${copies.length} copied element${copies.length === 1 ? "" : "s"}.`);
+  });
   const runCheck = () => work("check", async () => setCheck(await post("/api/scope/check", { elementId: element.id, text: entry })));
   const ask = () => work("ask", async () => {
     const summary = `Scope check: "${entry.trim().slice(0, 600)}" — ${verdictWords[check!.verdict]}. ${check!.findings.map((f) => `${f.text}${f.ref ? ` [${f.ref}]` : ""}`).join(" ")}`.slice(0, 1900);
@@ -67,6 +74,7 @@ export default function ScopeCard({ element, role, send }: { element: Element; r
     {scope && !editing && <>
       <p className={`scope-status ${scope.status === "Confirmed" ? "ok" : "wait"}`}>
         {scope.status === "Confirmed" ? `Confirmed by ${scope.confirmedBy ?? "the consultant"}` : "Draft · waiting for the consultant to confirm"}
+        {scope.copiedFrom && <span className="hint"> · copied from {scope.copiedFrom}</span>}
         {scope.aiAssisted && <span className="hint"> · drafted with AI, checked by {scope.draftedBy ?? scope.draftedRole}</span>}
       </p>
       <table className="scope-table"><tbody>{scope.lines.map((l, i) => <tr key={i}><td>{l.topic}</td><td>{l.requirement}</td><td className="ref">{l.ref}</td></tr>)}</tbody></table>
@@ -93,7 +101,9 @@ export default function ScopeCard({ element, role, send }: { element: Element; r
       <button className="secondary" disabled={!!busy} onClick={draftWithAi}>{busy === "draft" ? "Reading the documents…" : scope ? "Redraft with AI" : "Draft with AI"}</button>
       <button className="secondary" disabled={!!busy} onClick={() => setEditing({ lines: scope?.lines.length ? scope.lines : [blankLine], note: scope?.note ?? "", ai: false })}>{scope ? "Edit" : "Write by hand"}</button>
       {role === "Consultant" && scope?.status === "Draft" && <button className="primary" disabled={!!busy} onClick={confirm}>Confirm scope</button>}
+      {role === "Consultant" && copies.length > 0 && <button className="primary" disabled={!!busy} onClick={confirmCopies} title={copies.join(", ")}>Confirm {copies.length} cop{copies.length === 1 ? "y" : "ies"}</button>}
     </div>}
+    {scope && !editing && <CopyScope element={element} elements={elements} role={role} send={send} />}
 
     {scope?.status === "Confirmed" && !editing && <div className="scope-check">
       <label htmlFor="scope-entry"><strong>Check work against the scope</strong></label>
