@@ -37,6 +37,9 @@ export default function DocumentsPage() {
   const [showOld, setShowOld] = useState(false);
   // Set when uploading a new revision of an existing document.
   const [replacing, setReplacing] = useState<Doc | null>(null);
+  // Drawings and specifications are issued by the consultant only.
+  const [me, setMe] = useState<"Contractor" | "Consultant" | null>(null);
+  const issues = (k: DocumentKind) => me === "Consultant" || (k !== "drawing" && k !== "specification");
 
   const load = useCallback(async () => {
     const res = await fetch("/api/documents", { cache: "no-store" }).catch(() => null);
@@ -48,7 +51,13 @@ export default function DocumentsPage() {
     let active = true;
     fetch("/api/documents", { cache: "no-store" })
       .then(async (res) => ({ ok: res.ok, body: await res.json().catch(() => ({})) }))
-      .then(({ ok, body }) => active && (ok ? setDocs(body.documents) : setMessage(body.error ?? "Could not load documents.")))
+      .then(({ ok, body }) => {
+        if (!active) return;
+        if (!ok) return setMessage(body.error ?? "Could not load documents.");
+        setDocs(body.documents);
+        setMe(body.me ?? null);
+        if (body.me === "Contractor") setKind("report");
+      })
       .catch(() => active && setMessage("Could not reach the server."));
     return () => {
       active = false;
@@ -87,13 +96,13 @@ export default function DocumentsPage() {
   return <main className="docs">
     <Link href="/workflow" style={{ color: "#1c1c1e", fontWeight: 600 }}>← Workflow</Link>
     <h1>Drawings and specifications</h1>
-    <p className="muted">Upload the project set. Link each element to its sheets and spec sections from the element page.</p>
+    <p className="muted">{me === "Contractor" ? "The consultant issues the drawings and specifications. You can read and link them, and upload reports and other files (submittals, test results, photos)." : "Upload the project set. Link each element to its sheets and spec sections from the element page."}</p>
 
     {replacing && <p className="docs-replacing" role="status">Uploading a new revision of <strong>{replacing.reference ? `${replacing.reference} · ` : ""}{replacing.title}{replacing.revision ? ` (rev ${replacing.revision})` : ""}</strong>. The old one stays on record, marked superseded. <button type="button" className="text-button" onClick={() => setReplacing(null)}>Cancel</button></p>}
     <form className="docs-card" onSubmit={(e) => { e.preventDefault(); void upload(); }}>
       <label>Type
         <select value={kind} onChange={(e) => setKind(e.target.value as DocumentKind)}>
-          {(Object.keys(kindNames) as DocumentKind[]).map((k) => <option key={k} value={k}>{kindNames[k].replace(/s$/, "")}</option>)}
+          {(Object.keys(kindNames) as DocumentKind[]).filter(issues).map((k) => <option key={k} value={k}>{kindNames[k].replace(/s$/, "")}</option>)}
         </select>
       </label>
       <label>Sheet or section number
@@ -126,7 +135,7 @@ export default function DocumentsPage() {
             <a className={d.current ? "" : "old"} href={`/api/documents/file?id=${d.id}`} target="_blank" rel="noreferrer">{d.reference ? `${d.reference} · ` : ""}{d.title}</a>
             {d.revision && <span className="docs-tag">Rev {d.revision}</span>}
             {!d.current && <span className="docs-tag">Superseded</span>}
-            {d.current && <button type="button" className="text-button" style={{ marginLeft: 8 }} onClick={() => { setReplacing(d); setKind(d.kind); setReference(d.reference); setTitle(d.title); setRevision(""); setFile(null); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Upload new revision</button>}
+            {d.current && issues(d.kind) && <button type="button" className="text-button" style={{ marginLeft: 8 }} onClick={() => { setReplacing(d); setKind(d.kind); setReference(d.reference); setTitle(d.title); setRevision(""); setFile(null); window.scrollTo({ top: 0, behavior: "smooth" }); }}>Upload new revision</button>}
             <div className="muted" style={{ fontSize: 14 }}>{when(d.uploadedAt)} · {d.uploadedBy} ({d.role}) · {mb(d.sizeBytes)}</div>
           </div>
         </div>)}
