@@ -24,7 +24,7 @@ export async function GET(request: Request) {
       SELECT l.id, l.document_id AS "documentId", l.detail, l.added_by AS "addedBy", l.role, l.added_at AS "addedAt"
       FROM element_document_links l LEFT JOIN element_document_link_removals r ON r.link_id = l.id
       WHERE l.element_id = ${element} AND r.link_id IS NULL ORDER BY l.added_at` : [];
-    return Response.json({ documents, links });
+    return Response.json({ documents, links, me: who.role });
   } catch (error) {
     logDbError("documents", error);
     return Response.json({ error: "Database unavailable." }, { status: 503 });
@@ -47,14 +47,13 @@ export async function POST(request: Request) {
     if (error instanceof DocumentInputError) return Response.json({ error: error.message }, { status: 400 });
     throw error;
   }
+  const refused = mayIssue(who.role, input.kind);
+  if (refused) return Response.json({ error: refused }, { status: 403 });
   const id = typeof body.id === "string" ? body.id : "";
   const key = ownsUpload(who.userId, id) ? documentKey(id, input.fileName) : null;
   if (!key) return Response.json({ error: "Unknown upload, or an upload started by someone else." }, { status: 400 });
   try {
     const sql = getSql();
-    const existing = (await sql`SELECT kind, reference, role FROM project_documents WHERE kind = ${input.kind} AND upper(reference) = upper(${input.reference})`) as Pick<ProjectDocument, "kind" | "reference" | "role">[];
-    const refused = mayIssue(who.role, input.kind, input.reference, existing);
-    if (refused) return Response.json({ error: refused }, { status: 403 });
     const replaces = typeof body.replaces === "string" && body.replaces ? body.replaces : null;
     if (replaces) {
       const old = (await sql`SELECT kind, role FROM project_documents WHERE id = ${replaces}`) as { kind: string; role: string }[];

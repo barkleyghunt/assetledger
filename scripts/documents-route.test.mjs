@@ -6,7 +6,7 @@ import ts from 'typescript';
 import * as documents from '../lib/documents.ts';
 
 // Loads a route with a fake member, database and file storage.
-function route(path, { who = { userId: 'u1', name: 'Pat Mason', role: 'Contractor' }, size = 1000, rows = [], answer } = {}) {
+function route(path, { who = { userId: 'u1', name: 'Dana Weir', role: 'Consultant' }, size = 1000, rows = [], answer } = {}) {
   const source = readFileSync(new URL(path, import.meta.url), 'utf8');
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const exports = {};
@@ -44,7 +44,7 @@ test('a document is registered only once its file is in storage, under the perso
   const ok = route('../app/api/documents/route.ts', { answer: fresh });
   assert.equal((await ok.POST(json('/api/documents', doc))).status, 201);
   const insert = ok.sql.find((s) => /INSERT INTO project_documents/.test(s.text));
-  assert.ok(insert.values.includes('Pat Mason') && insert.values.includes('Contractor') && insert.values.includes(`documents/${mine}/file.pdf`));
+  assert.ok(insert.values.includes('Dana Weir') && insert.values.includes('Consultant') && insert.values.includes(`documents/${mine}/file.pdf`));
   const missing = route('../app/api/documents/route.ts', { size: null, answer: fresh });
   assert.equal((await missing.POST(json('/api/documents', doc))).status, 409);
   assert.ok(!missing.sql.some((s) => /INSERT/.test(s.text)));
@@ -66,17 +66,23 @@ test('upload links are made only for allowed files', async () => {
 });
 
 test("someone else's upload can't be registered; a repeat registration is refused", async () => {
-  const other = route('../app/api/documents/route.ts', { who: { userId: 'u2', name: 'Sam', role: 'Contractor' }, answer: fresh });
+  const other = route('../app/api/documents/route.ts', { who: { userId: 'u2', name: 'Sam', role: 'Consultant' }, answer: fresh });
   assert.equal((await other.POST(json('/api/documents', doc))).status, 400);
   const again = route('../app/api/documents/route.ts', { answer: () => [] });
   assert.equal((await again.POST(json('/api/documents', doc))).status, 409);
 });
 
-test("a contractor can't replace a consultant-issued sheet; the consultant can", async () => {
-  const issued = (text) => (/SELECT kind, reference, role/.test(text) ? [{ kind: 'drawing', reference: 'A-301', role: 'Consultant' }] : fresh(text));
-  assert.equal((await route('../app/api/documents/route.ts', { answer: issued }).POST(json('/api/documents', doc))).status, 403);
-  const consultant = route('../app/api/documents/route.ts', { who: { userId: 'u1', name: 'Dana', role: 'Consultant' }, answer: issued });
-  assert.equal((await consultant.POST(json('/api/documents', doc))).status, 201);
+test('only the consultant issues drawings and specs; a contractor can upload reports', async () => {
+  const pat = { userId: 'u1', name: 'Pat Mason', role: 'Contractor' };
+  for (const kind of ['drawing', 'specification']) {
+    const r = route('../app/api/documents/route.ts', { who: pat, answer: fresh });
+    const res = await r.POST(json('/api/documents', { ...doc, kind }));
+    assert.equal(res.status, 403);
+    assert.match((await res.json()).error, /Only the consultant/);
+    assert.ok(!r.sql.some((q) => /INSERT/.test(q.text)), 'nothing registered');
+  }
+  assert.equal((await route('../app/api/documents/route.ts', { who: pat, answer: fresh }).POST(json('/api/documents', { ...doc, kind: 'report' }))).status, 201);
+  assert.equal((await route('../app/api/documents/route.ts', { answer: fresh }).POST(json('/api/documents', doc))).status, 201);
 });
 
 test('links: real, current documents only, no duplicates; removal is recorded, never deleted', async () => {
@@ -97,7 +103,7 @@ test('links: real, current documents only, no duplicates; removal is recorded, n
   assert.equal((await contractorLink.DELETE(new Request('https://x.test/api/documents/links?id=x', { method: 'DELETE' }))).status, 200);
   assert.ok(contractorLink.sql.some((s) => /INSERT INTO element_document_link_removals/.test(s.text)));
   assert.ok(!contractorLink.sql.some((s) => /UPDATE|DELETE FROM/.test(s.text)));
-  const consultantLink = route('../app/api/documents/links/route.ts', { answer: (t) => (/SELECT l.role/.test(t) ? [{ role: 'Consultant', removed: null }] : []) });
+  const consultantLink = route('../app/api/documents/links/route.ts', { who: { userId: 'u1', name: 'Pat Mason', role: 'Contractor' }, answer: (t) => (/SELECT l.role/.test(t) ? [{ role: 'Consultant', removed: null }] : []) });
   assert.equal((await consultantLink.DELETE(new Request('https://x.test/api/documents/links?id=x', { method: 'DELETE' }))).status, 403);
 });
 
@@ -106,6 +112,7 @@ test("a new revision records what it replaces; a contractor can't replace the co
   const ok = route('../app/api/documents/route.ts', { answer: answer('Contractor') });
   assert.equal((await ok.POST(json('/api/documents', { ...doc, replaces: 'old1' }))).status, 201);
   assert.ok(ok.sql.find((s) => /INSERT INTO project_documents/.test(s.text)).values.includes('old1'));
-  assert.equal((await route('../app/api/documents/route.ts', { answer: answer('Consultant') }).POST(json('/api/documents', { ...doc, replaces: 'old1' }))).status, 403);
+  const pat = { userId: 'u1', name: 'Pat Mason', role: 'Contractor' };
+  assert.equal((await route('../app/api/documents/route.ts', { who: pat, answer: answer('Consultant') }).POST(json('/api/documents', { ...doc, replaces: 'old1' }))).status, 403);
   assert.equal((await route('../app/api/documents/route.ts', { answer: fresh }).POST(json('/api/documents', { ...doc, replaces: 'nope' }))).status, 404);
 });

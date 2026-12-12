@@ -84,10 +84,10 @@ function ownerTag(userId: string): string {
 
 // Drawings and specifications set the approved scope. A contractor may upload them (e.g. when
 // the consultant doesn't use the app), but can't replace a revision the consultant issued.
-export function mayIssue(role: string, kind: DocumentKind, reference: string, existing: Pick<ProjectDocument, "kind" | "reference" | "role">[]): string | null {
-  if (role === "Consultant" || !reference || (kind !== "drawing" && kind !== "specification")) return null;
-  const ref = reference.toUpperCase();
-  return existing.some((d) => d.kind === kind && d.reference.toUpperCase() === ref && d.role === "Consultant")
-    ? "The consultant issued this sheet or section. Only the consultant can upload a new revision of it."
+// Drawings and specifications are the consultant's contract documents: only the consultant
+// issues them and their revisions. A contractor uploads reports and other files.
+export function mayIssue(role: string, kind: DocumentKind): string | null {
+  return role !== "Consultant" && (kind === "drawing" || kind === "specification")
+    ? "Only the consultant issues drawings and specifications. Upload it as a report or other file, or ask the consultant to issue it."
     : null;
 }
