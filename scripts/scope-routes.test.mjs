@@ -6,6 +6,7 @@ import ts from 'typescript';
 import * as model from '../app/workflow/workflow-model.ts';
 import * as ops from '../app/workflow/workflow-ops.ts';
 import * as scopeAi from '../lib/scope-ai.ts';
+import * as similar from '../lib/similar.ts';
 
 class AiError extends Error { constructor(m, s) { super(m); this.status = s; } }
 
@@ -22,6 +23,7 @@ function route(path, { who = { userId: 'u1', name: 'Pat', role: 'Contractor' }, 
     if (name === '@/lib/db-error') return { logDbError: () => {} };
     if (name === '@/lib/workflow-store') return { loadHistory: async () => ({ model: state, seq: 3 }) };
     if (name === '@/lib/scope-ai') return scopeAi;
+    if (name === '@/lib/similar') return similar;
     if (name === '@/lib/doc-text') return { documentText: async () => ({ title: 'Spec 04 43 00', text: 'Lime mortar repair only.', truncated: false }) };
     if (name === '@/lib/ai') return {
       AiError, aiKeySet: () => true, aiModel: 'claude-sonnet-5-5', aiSettings: async () => settings, spentThisMonth: async () => 1.5,
@@ -65,4 +67,15 @@ test("AI settings: validated; a contractor can't change what the consultant set"
   assert.equal((await locked.POST(post('/api/ai/settings', { enabled: false, monthlyCapUsd: 50 }))).status, 403);
   const body = await (await r.GET()).json();
   assert.equal(body.spentUsd, 1.5);
+});
+
+test('similar elements come from live links and placements', async () => {
+  const r = route('../app/api/scope/similar/route.ts', { sqlAnswer: (t) => (/element_document_links/.test(t)
+    ? [{ elementId: 'GY-192', reference: 'HS-8', detail: '2' }, { elementId: 'JW-582', reference: 'HS-8', detail: '2' }]
+    : [{ elementId: 'GY-192', area: 'E' }, { elementId: 'HY-142', area: 'E' }]) });
+  const res = await r.GET(new Request('https://x.test/api/scope/similar?elementId=GY-192'));
+  assert.deepEqual((await res.json()).groups.map((g) => [g.label, g.ids]), [['Detail 2 · HS-8', ['JW-582']], ['On area E', ['HY-142']]]);
+  assert.ok(r.sql[0].text.includes('r.link_id IS NULL'), 'removed links are left out');
+  assert.equal((await r.GET(new Request('https://x.test/api/scope/similar?elementId=NOPE'))).status, 404);
+  assert.equal((await r.GET(new Request('https://x.test/api/scope/similar'))).status, 400);
 });

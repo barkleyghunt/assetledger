@@ -7,7 +7,7 @@ export type Element = { evidenceVersion: number; id: string; name: string; stage
 // The approved scope for an element: what may be done to it, each line pointing to its source
 // (sheet, detail or spec clause). Drafted by anyone (by hand or with AI); counts once the consultant confirms it.
 export type ScopeLine = { topic: string; requirement: string; ref: string };
-export type Scope = { status: "Draft" | "Confirmed"; lines: ScopeLine[]; note: string; draftedBy?: string; draftedRole: Role; draftedAt: string; aiAssisted: boolean; confirmedBy?: string; confirmedAt?: string };
+export type Scope = { status: "Draft" | "Confirmed"; lines: ScopeLine[]; note: string; draftedBy?: string; draftedRole: Role; draftedAt: string; aiAssisted: boolean; confirmedBy?: string; confirmedAt?: string; copiedFrom?: string };
 // Only what needs attention gets a type (and a colour): a Full-Stop or hold, and questions.
 // Everything else is plain, so the colours keep their meaning.
 export type NoticeType = "stop" | "hold" | "question" | "other";
@@ -240,6 +240,48 @@ export function setScope(model:Model,id:string,card:{lines:ScopeLine[];note:stri
  const text=`Scope card ${was?"revised":"drafted"}${card.aiAssisted?" with AI assistance":""} (${lines.length} line${lines.length===1?"":"s"}); awaiting consultant confirmation.`;
  const next={...model,sequence:model.sequence+1,elements:model.elements.map(x=>x.id===id?{...x,scope,events:[...x.events,{id:model.sequence,at,role,by,stage:x.stage,kind:"Comment" as const,text}]}:x)};
  return role==="Consultant"?next:{...next,sequence:next.sequence+1,notices:[{id:next.sequence,recipient:"Consultant",element:id,type:"question",text:`${stages[e.stage]} · Scope card to confirm — ${text}`,at,read:false},...next.notices]};
+}
+
+// Copy one element's scope card to similar elements (same detail, same area, same panel type).
+// The copies are drafts the consultant confirms, unless the consultant copies a confirmed card:
+// then the copies are confirmed too. A contractor cannot overwrite a confirmed card.
+export function copyScope(model:Model,from:string,targets:string[],role:Role,at:string,by?:string):Model {
+ const src=model.elements.find(x=>x.id===from);
+ if(!src?.scope)throw new Error("There is no scope card to copy.");
+ const ids=[...new Set(targets)].filter(id=>id!==from);
+ if(!ids.length)throw new Error("Choose at least one element to copy to.");
+ if(ids.length>500)throw new Error("Copy to 500 elements or fewer at a time.");
+ const missing=ids.filter(id=>!model.elements.some(x=>x.id===id));
+ if(missing.length)throw new Error(`Element not found: ${missing.slice(0,5).join(", ")}.`);
+ const locked=ids.filter(id=>model.elements.find(x=>x.id===id)!.scope?.status==="Confirmed");
+ if(role==="Contractor"&&locked.length)throw new Error(`${locked.slice(0,5).join(", ")}${locked.length>5?` and ${locked.length-5} more`:""} already ${locked.length===1?"has a":"have"} confirmed scope. Ask the consultant to change ${locked.length===1?"it":"them"}.`);
+ const confirmed=role==="Consultant"&&src.scope.status==="Confirmed";
+ const scope:Scope={status:confirmed?"Confirmed":"Draft",lines:src.scope.lines.map(l=>({...l})),note:src.scope.note,draftedBy:by,draftedRole:role,draftedAt:at,aiAssisted:src.scope.aiAssisted,copiedFrom:from,...(confirmed?{confirmedBy:by,confirmedAt:at}:{})};
+ const set=new Set(ids);
+ let seq=model.sequence;
+ const elements=model.elements.map(x=>{
+  if(!set.has(x.id))return x;
+  const text=`Scope card copied from ${from}${confirmed?" and confirmed by the consultant":"; awaiting consultant confirmation"}.`;
+  return {...x,scope,events:[...x.events,{id:seq++,at,role,by,stage:x.stage,kind:(confirmed?"Decision":"Comment") as "Decision"|"Comment",text}]};
+ });
+ const list=`${ids.slice(0,8).join(", ")}${ids.length>8?` and ${ids.length-8} more`:""}`;
+ const notice={id:seq++,recipient:(role==="Consultant"?"Contractor":"Consultant") as Role,element:from,type:(confirmed?"other":"question") as NoticeType,text:confirmed?`Scope from ${from} confirmed on ${ids.length} element${ids.length===1?"":"s"}: ${list}.`:`Scope from ${from} copied to ${ids.length} element${ids.length===1?"":"s"} to confirm: ${list}.`,at,read:false};
+ const notices=role==="Consultant"&&!confirmed?model.notices:[notice,...model.notices];
+ return {...model,sequence:seq,elements,notices};
+}
+
+// The consultant confirms several draft cards at once, e.g. every copy of one card.
+export function confirmScopes(model:Model,ids:string[],role:Role,at:string,by?:string):Model {
+ if(role!=="Consultant")throw new Error("Only the consultant can confirm the scope.");
+ const list=[...new Set(ids)];
+ if(!list.length)throw new Error("Choose at least one element.");
+ if(list.length>500)throw new Error("Confirm 500 elements or fewer at a time.");
+ for(const id of list){const e=model.elements.find(x=>x.id===id);if(!e?.scope)throw new Error(`${id} has no scope card to confirm.`);if(e.scope.status==="Confirmed")throw new Error(`${id} is already confirmed.`);}
+ const set=new Set(list);
+ let seq=model.sequence;
+ const elements=model.elements.map(x=>set.has(x.id)?{...x,scope:{...x.scope!,status:"Confirmed" as const,confirmedBy:by,confirmedAt:at},events:[...x.events,{id:seq++,at,role,by,stage:x.stage,kind:"Decision" as const,text:"Scope card confirmed by the consultant."}]}:x);
+ const shown=`${list.slice(0,8).join(", ")}${list.length>8?` and ${list.length-8} more`:""}`;
+ return {...model,sequence:seq+1,elements,notices:[{id:seq,recipient:"Contractor",element:list[0],type:"other",text:`Scope confirmed on ${list.length} element${list.length===1?"":"s"}: ${shown}. Work on them is now checked against it.`,at,read:false},...model.notices]};
 }
 
 // The consultant confirms the draft scope card; from then on work is checked against it.

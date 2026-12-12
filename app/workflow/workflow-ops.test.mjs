@@ -158,3 +158,43 @@ test("scope cards: drafted by anyone, confirmed only by the consultant; a change
   assert.equal(m3.elements.find((e) => e.id === "GY-192").scope.status, "Draft", "a change goes back to draft");
   assert.throws(() => applyOp(m3, parseOp({ op: "setScope", id: "GY-192", lines: [{ requirement: " " }], note: "" }), pat), /at least one/);
 });
+
+test('a scope card can be copied to similar elements and confirmed together', () => {
+  const pat = { role: 'Contractor', by: 'Pat', at: 't1' }, dana = { role: 'Consultant', by: 'Dana', at: 't2' };
+  const lines = [{ topic: 'Repair', requirement: 'Remove panel per detail 2/HS-8', ref: '2/HS-8' }];
+  let m = applyOp(createModel(), parseOp({ op: 'setScope', id: 'GY-192', lines, note: 'n', aiAssisted: false }), pat);
+  assert.throws(() => applyOp(m, parseOp({ op: 'copyScope', from: 'JW-582', to: ['UB-038'] }), pat), /no scope card/);
+  assert.throws(() => applyOp(m, parseOp({ op: 'copyScope', from: 'GY-192', to: ['GY-192'] }), pat), /at least one/);
+  assert.throws(() => applyOp(m, parseOp({ op: 'copyScope', from: 'GY-192', to: ['NOPE'] }), pat), /not found: NOPE/);
+  assert.throws(() => parseOp({ op: 'copyScope', from: 'GY-192', to: Array(501).fill('X') }), /up to 500/);
+  const before = m.notices.length;
+  m = applyOp(m, parseOp({ op: 'copyScope', from: 'GY-192', to: ['JW-582', 'UB-038', 'JW-582'] }), pat);
+  for (const id of ['JW-582', 'UB-038']) {
+    const s = get(m, id).scope;
+    assert.equal(s.status, 'Draft');
+    assert.equal(s.copiedFrom, 'GY-192');
+    assert.deepEqual(s.lines, lines);
+    assert.match(get(m, id).events.at(-1).text, /copied from GY-192/);
+  }
+  assert.equal(m.notices.length, before + 1, 'one notice for the whole copy');
+  assert.equal(m.notices[0].recipient, 'Consultant');
+  assert.match(m.notices[0].text, /2 elements to confirm: JW-582, UB-038/);
+  const ids = new Set([...m.elements.flatMap((e) => e.events.map((v) => v.id)), ...m.notices.map((n) => n.id)]);
+  assert.ok(![...ids].some((id) => id >= m.sequence), 'ids stay below the sequence');
+
+  assert.throws(() => applyOp(m, parseOp({ op: 'confirmScopes', ids: ['JW-582'] }), pat), /Only the consultant/);
+  assert.throws(() => applyOp(m, parseOp({ op: 'confirmScopes', ids: ['HY-142'] }), dana), /HY-142 has no scope/);
+  m = applyOp(m, parseOp({ op: 'confirmScopes', ids: ['JW-582', 'UB-038'] }), dana);
+  assert.equal(get(m, 'JW-582').scope.status, 'Confirmed');
+  assert.equal(get(m, 'UB-038').scope.confirmedBy, 'Dana');
+  assert.equal(m.notices[0].recipient, 'Contractor');
+  assert.throws(() => applyOp(m, parseOp({ op: 'confirmScopes', ids: ['UB-038'] }), dana), /already confirmed/);
+
+  // A contractor cannot overwrite confirmed cards; the consultant copying a confirmed card confirms the copies.
+  assert.throws(() => applyOp(m, parseOp({ op: 'copyScope', from: 'GY-192', to: ['UB-038'] }), pat), /UB-038 already has a confirmed scope/);
+  m = applyOp(m, parseOp({ op: 'confirmScope', id: 'GY-192' }), dana);
+  m = applyOp(m, parseOp({ op: 'copyScope', from: 'GY-192', to: ['HY-142'] }), dana);
+  assert.equal(get(m, 'HY-142').scope.status, 'Confirmed');
+  assert.equal(get(m, 'HY-142').scope.confirmedBy, 'Dana');
+  assert.equal(m.notices[0].recipient, 'Contractor');
+});
